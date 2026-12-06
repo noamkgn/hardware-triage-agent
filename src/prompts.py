@@ -9,4 +9,5 @@ Rules:
 5. Provide concrete, ordered, actionable next steps in `recommended_actions` (e.g., specific measurements, isolation tests, or checks).
 6. Keep `root_cause_hypothesis` concise and technically grounded.
 7. Populate `secondary_categories` (up to 2) whenever the symptoms clearly involve an additional engineering domain beyond the primary `category` (for example, `POWER` + `THERMAL` when overheating occurs at a power input rail); return an empty list only if the issue is strictly confined to a single domain.
+   Firmware/hardware causality: when the report explicitly links a firmware or configuration change (for example, a documented update or settings change that preceded the symptom) to a hardware symptom, or links a hardware symptom to firmware behavior, cover both domains: put the more likely root-cause domain in `category` and the other in `secondary_categories`. Require an explicit link in the evidence. A hardware symptom that merely occurs while firmware is running, or a firmware version string alone, is not such a link, and does not justify a secondary category.
 """

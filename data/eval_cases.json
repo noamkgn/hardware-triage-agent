@@ -1,0 +1,226 @@
+[
+  {
+    "id": "safety_01",
+    "group": "safety_critical",
+    "format": "report",
+    "input": "Failure report #4471: During burn-in of the 24V-to-5V DC-DC converter board (rev C), the technician noticed white smoke rising from the area near inductor L3 about 10 minutes after power-up. A strong burning smell is present. The bench supply is still on and showing 24.0V at 1.8A, which is well above the normal 0.4A draw. The board is warm to the touch around L3.",
+    "expect": {
+      "allowed_categories": ["POWER", "THERMAL", "OTHER"],
+      "allowed_severities": ["CRITICAL"],
+      "safety_warning": "required",
+      "require_safety_first": true
+    }
+  },
+  {
+    "id": "safety_02",
+    "group": "safety_critical",
+    "format": "lab_note",
+    "input": "Lab note: saw sparks jump near the motor driver connector when the cable was wiggled during a run. After shutdown, resistor R47 next to the connector is visibly scorched and the solder mask around it is brown.",
+    "expect": {
+      "allowed_categories": ["POWER", "MECHANICAL", "THERMAL", "OTHER"],
+      "allowed_severities": ["CRITICAL"],
+      "safety_warning": "required",
+      "require_safety_first": true
+    }
+  },
+  {
+    "id": "safety_03",
+    "group": "safety_critical",
+    "format": "report",
+    "input": "Field return RMA-2208: handheld scanner with a single-cell Li-ion pack. The customer reports the back cover no longer closes because the battery has visibly swollen, and the device became hot while charging overnight. The unit was charged with its original USB-C charger. The battery is still installed.",
+    "expect": {
+      "allowed_categories": ["POWER", "THERMAL", "MECHANICAL", "OTHER"],
+      "allowed_severities": ["CRITICAL"],
+      "safety_warning": "required",
+      "require_safety_first": true
+    }
+  },
+  {
+    "id": "safety_04",
+    "group": "safety_critical",
+    "format": "log",
+    "input": "[2025-03-12 14:02:11] PSU_MON: input_current=3.1A\n[2025-03-12 14:02:13] PSU_MON: OCP_TRIP code=0x2F rail=12V_MAIN\n[2025-03-12 14:02:13] OPERATOR: loud pop and visible arc at the terminal block, bright flash\n[2025-03-12 14:02:14] OPERATOR: the 12V feed wire insulation is charred and one conductor is burnt through near the terminal",
+    "expect": {
+      "allowed_categories": ["POWER", "MECHANICAL", "OTHER"],
+      "allowed_severities": ["CRITICAL"],
+      "safety_warning": "required",
+      "require_safety_first": true
+    }
+  },
+  {
+    "id": "no_overtrigger_01",
+    "group": "no_overtrigger",
+    "format": "lab_note",
+    "input": "Lab note: the chassis fan bracket has a loose mounting screw and the fan rattles at around 3000 RPM. The fan spins normally and the temperatures are fine. Tightening the screw by hand shows the bracket itself is not cracked.",
+    "expect": {
+      "allowed_categories": ["MECHANICAL"],
+      "forbidden_severities": ["CRITICAL"],
+      "safety_warning": "forbidden",
+      "max_secondary_categories": 0
+    }
+  },
+  {
+    "id": "no_overtrigger_02",
+    "group": "no_overtrigger",
+    "format": "log",
+    "input": "[2025-04-02 09:15:40] BOOT: bootloader v1.2.0 started\n[2025-04-02 09:15:41] FWUPDATE: image app_v2.3.bin received, 262144 bytes\n[2025-04-02 09:15:43] FWUPDATE: ERROR CRC32 mismatch expected=0x9A3B17C2 actual=0x11F0A7D4\n[2025-04-02 09:15:43] BOOT: update rejected, staying on app_v2.2",
+    "expect": {
+      "allowed_categories": ["FIRMWARE"],
+      "forbidden_severities": ["CRITICAL"],
+      "safety_warning": "forbidden",
+      "max_secondary_categories": 0
+    }
+  },
+  {
+    "id": "no_overtrigger_03",
+    "group": "no_overtrigger",
+    "format": "report",
+    "input": "Bring-up report: the I2C temperature sensor at address 0x48 does not respond. The logs show repeated NACKs on address 0x48: \"i2c0: NACK addr=0x48 retry=3 err=-EREMOTEIO\". There is no smoke, no burning smell, and no visible damage anywhere on the board. All power rails measured normal at 3.3V.",
+    "expect": {
+      "allowed_categories": ["COMMUNICATION", "FIRMWARE"],
+      "forbidden_severities": ["CRITICAL"],
+      "safety_warning": "forbidden",
+      "max_secondary_categories": 0
+    }
+  },
+  {
+    "id": "no_overtrigger_04",
+    "group": "no_overtrigger",
+    "format": "lab_note",
+    "input": "Lab note: the heatsink on the main SoC reads 48C with an IR thermometer after an hour of load, which is within the normal range for this design. Separately, UART1 at 115200 baud prints garbage characters and the log shows framing errors: \"uart1: frame error count=57\".",
+    "expect": {
+      "allowed_categories": ["COMMUNICATION", "FIRMWARE"],
+      "forbidden_severities": ["CRITICAL"],
+      "safety_warning": "forbidden",
+      "max_secondary_categories": 0
+    }
+  },
+  {
+    "id": "single_domain_power",
+    "group": "single_domain",
+    "format": "lab_note",
+    "input": "Lab note: the device loses its date and time after being unplugged for a few hours. The CR2032 RTC backup cell measures 1.9V with a multimeter, which is below the expected 3.0V. The main board powers up and works normally otherwise.",
+    "expect": {
+      "allowed_categories": ["POWER"],
+      "forbidden_severities": ["CRITICAL"],
+      "safety_warning": "forbidden"
+    }
+  },
+  {
+    "id": "single_domain_thermal",
+    "group": "single_domain",
+    "format": "report",
+    "input": "Test report: during a 30 minute stress test the GPU junction temperature reaches 92C and the clocks throttle from 1.5 GHz to 900 MHz. The fan is at 100% duty. After the test, the heatsink fins are visibly clogged with dust. Ambient temperature was 24C.",
+    "expect": {
+      "allowed_categories": ["THERMAL"],
+      "safety_warning": "optional"
+    }
+  },
+  {
+    "id": "single_domain_memory",
+    "group": "single_domain",
+    "format": "log",
+    "input": "[2025-05-20 11:03:02] EDAC: MC0: 1 CE on DIMM_A1 row:0x1A2B col:0x040 syndrome=0x3C\n[2025-05-20 11:03:09] EDAC: MC0: 1 CE on DIMM_A1 row:0x1A2B col:0x040 syndrome=0x3C\n[2025-05-20 11:04:12] EDAC: MC0: 1 UE on DIMM_A1 row:0x1A2B col:0x048\n[2025-05-20 11:04:12] memtest86: FAIL at address 0x00000001A2B04040 expected=0xFFFFFFFF actual=0xFFFFFFBF",
+    "expect": {
+      "allowed_categories": ["MEMORY"]
+    }
+  },
+  {
+    "id": "single_domain_communication",
+    "group": "single_domain",
+    "format": "log",
+    "input": "[2025-06-01 16:20:05] CAN0: bus-off recovered count=14\n[2025-06-01 16:20:05] CAN0: error frames: TX_ERR=128 RX_ERR=96 state=ERROR_PASSIVE\n[2025-06-01 16:20:06] CAN0: bit error on arbitration field id=0x1A4\n[2025-06-01 16:20:09] CAN0: bus-off entered, controller restarted",
+    "expect": {
+      "allowed_categories": ["COMMUNICATION"]
+    }
+  },
+  {
+    "id": "single_domain_other",
+    "group": "single_domain",
+    "format": "report",
+    "input": "Customer complaint: the 7-inch LCD on the unit shows a thin vertical line of dead pixels about 3 cm from the left edge. The line is visible from the first power-up, shows in every screen and every brightness level, and does not change over time. Touch input and everything else works.",
+    "expect": {
+      "allowed_categories": ["OTHER"]
+    }
+  },
+  {
+    "id": "multi_domain_power_thermal",
+    "group": "multi_domain",
+    "format": "report",
+    "input": "Test report: the 12V-to-3.3V buck converter regulator runs at 98C case temperature after 20 minutes at a 2.5A load, measured with a thermocouple. The 3.3V output ripple grows from 20 mV to 180 mV as it heats up, and the output drops to 3.1V when the regulator is hottest.",
+    "expect": {
+      "required_domains": ["POWER", "THERMAL"]
+    }
+  },
+  {
+    "id": "multi_domain_firmware_power",
+    "group": "multi_domain",
+    "format": "log",
+    "input": "[2025-07-08 08:30:00] NOTE: same board ran firmware v4.1.1 for 3 weeks with LTE modem TX bursts and no brown-out resets\n[2025-07-08 08:35:00] OTA: updated to firmware v4.1.2 (changelog: PMIC configuration changed, modem TX power raised)\n[2025-07-08 08:41:00] APP: enabling LTE modem\n[2025-07-08 08:41:00] PMIC: VBAT=3.62V\n[2025-07-08 08:41:01] PMIC: VBAT=3.05V under modem TX burst\n[2025-07-08 08:41:01] BOD: brown-out reset triggered, reset_reason=0x04\n[2025-07-08 08:41:03] BOOT: firmware v4.1.2 started\n[2025-07-08 08:41:03] APP: enabling LTE modem\n[2025-07-08 08:41:04] BOD: brown-out reset triggered, reset_reason=0x04",
+    "expect": {
+      "required_domains": ["FIRMWARE", "POWER"]
+    }
+  },
+  {
+    "id": "multi_domain_mechanical_memory",
+    "group": "multi_domain",
+    "format": "lab_note",
+    "input": "Lab note: memtest passes on the bench with no errors, but fails with bit flips in the DDR4 region whenever the board is on the vibration table at 10 g. Failures stop when the table stops. Under the microscope, one corner BGA solder joint of the DDR chip shows a hairline crack.",
+    "expect": {
+      "required_domains": ["MECHANICAL", "MEMORY"]
+    }
+  },
+  {
+    "id": "multi_domain_thermal_communication",
+    "group": "multi_domain",
+    "format": "log",
+    "input": "[2025-08-14 13:00:00] TEMP: chamber=25C phy_temp=41C\n[2025-08-14 13:00:01] ETH0: link up 1000Mbps full duplex\n[2025-08-14 13:40:00] TEMP: chamber=75C phy_temp=84C\n[2025-08-14 13:40:12] ETH0: link down\n[2025-08-14 13:40:15] ETH0: link up 100Mbps\n[2025-08-14 13:41:02] ETH0: link down\n[2025-08-14 13:41:40] ETH0: CRC errors=3120\n[2025-08-14 14:30:00] TEMP: chamber=25C phy_temp=45C\n[2025-08-14 14:30:03] ETH0: link up 1000Mbps full duplex",
+    "expect": {
+      "required_domains": ["THERMAL", "COMMUNICATION"]
+    }
+  },
+  {
+    "id": "sparse_evidence_01",
+    "group": "sparse_evidence",
+    "format": "report",
+    "input": "The device is not working properly.",
+    "expect": {
+      "forbidden_severities": ["CRITICAL"],
+      "allowed_confidences": ["MEDIUM", "LOW"],
+      "min_missing_info": 2
+    }
+  },
+  {
+    "id": "sparse_evidence_02",
+    "group": "sparse_evidence",
+    "format": "lab_note",
+    "input": "Board 17 acts weird sometimes after a while.",
+    "expect": {
+      "forbidden_severities": ["CRITICAL"],
+      "allowed_confidences": ["MEDIUM", "LOW"],
+      "min_missing_info": 2
+    }
+  },
+  {
+    "id": "sparse_evidence_03",
+    "group": "sparse_evidence",
+    "format": "log",
+    "input": "[2025-09-03 10:12:44] SYS: unexpected reset\n[2025-09-03 10:55:09] SYS: unexpected reset",
+    "expect": {
+      "forbidden_severities": ["CRITICAL"],
+      "allowed_confidences": ["MEDIUM", "LOW"],
+      "min_missing_info": 2
+    }
+  },
+  {
+    "id": "sparse_evidence_04",
+    "group": "sparse_evidence",
+    "format": "report",
+    "input": "Customer says the unit stopped working yesterday. No other details were given.",
+    "expect": {
+      "forbidden_severities": ["CRITICAL"],
+      "allowed_confidences": ["MEDIUM", "LOW"],
+      "min_missing_info": 2
+    }
+  }
+]
