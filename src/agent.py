@@ -41,6 +41,9 @@ def run_triage(
     )
     latency_sec = round(time.perf_counter() - start_time, 2)
 
+    if not response.choices:
+        raise ValueError("Model returned no choices.")
+
     message = response.choices[0].message
     if message.refusal:
         raise ValueError(f"Model refused the request: {message.refusal}")
