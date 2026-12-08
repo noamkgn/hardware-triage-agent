@@ -7,3 +7,10 @@ runs/
 output/
 CLAUDE.md
 .claude/
+
+# v2 additions
+.cache/
+.vscode/
+*.tmp
+*.tmp.pdf
+tmp_*.pdf

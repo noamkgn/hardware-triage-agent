@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "doc_id": "playbook:i2c_bus_hang_and_pullups",
+      "doc_type": "PLAYBOOK",
+      "title": "I2C Bus Hang and Pull-up Playbook",
+      "manufacturer": null,
+      "relative_path": "data/playbooks/i2c_bus_hang_and_pullups.md",
+      "sha256": "adf83b7d1a25c2b07897548fd8099752c7225dfad40a09572308ddc8fa70b64f",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "I2C physical-layer debug: missing or wrong pull-ups, stuck SDA/SCL, NACKs, edge-rate problems and bus recovery.",
+      "triggers": [
+        "I2C_NACK",
+        "I2C_BUS_STUCK",
+        "I2C_PULLUPS"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    },
+    {
+      "doc_id": "playbook:mcu_reset_and_brownout",
+      "doc_type": "PLAYBOOK",
+      "title": "MCU Reset and Brown-out Playbook",
+      "manufacturer": null,
+      "relative_path": "data/playbooks/mcu_reset_and_brownout.md",
+      "sha256": "8da2dacb59f20e329947bf1947d99b876d637f08c8b21e054d1031620d8d2b78",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "Unexpected MCU resets: identify the reset source, capture the supply at the MCU pins during load events and isolate brown-out versus watchdog causes.",
+      "triggers": [
+        "UNEXPECTED_RESET",
+        "BROWN_OUT",
+        "WATCHDOG_RESET",
+        "BOOT_LOOP"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    },
+    {
+      "doc_id": "playbook:power_rail_bringup_and_shorts",
+      "doc_type": "PLAYBOOK",
+      "title": "Power Rail Bring-up and Short Isolation Playbook",
+      "manufacturer": null,
+      "relative_path": "data/playbooks/power_rail_bringup_and_shorts.md",
+      "sha256": "79264d91de9029c82b7cab68a44d3df8f9742b024e0a7afb720846d1db607361",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "Board bring-up: unpowered resistance checks, current-limited first power-up, rail-by-rail sequence checks and short isolation.",
+      "triggers": [
+        "POWER_BRINGUP",
+        "RAIL_MISSING_OR_LOW",
+        "SHORT_ISOLATION",
+        "OVERCURRENT"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    },
+    {
+      "doc_id": "playbook:regulator_thermal_and_stability",
+      "doc_type": "PLAYBOOK",
+      "title": "Regulator Thermal and Stability Playbook",
+      "manufacturer": null,
+      "relative_path": "data/playbooks/regulator_thermal_and_stability.md",
+      "sha256": "9fd0c7e340fd0dcd6ab8aa5e39176200efb23dc4b40d29241dd131a3fc359274",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "Regulator running hot, thermal shutdown or growing output ripple: dissipation estimates, thermal path checks, ripple probing and load-isolation steps.",
+      "triggers": [
+        "REGULATOR_OVERHEAT",
+        "OUTPUT_RIPPLE",
+        "THERMAL_THROTTLING",
+        "OUTPUT_UNSTABLE"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    },
+    {
+      "doc_id": "playbook:uart_physical_layer_debug",
+      "doc_type": "PLAYBOOK",
+      "title": "UART Physical Layer Debug Playbook",
+      "manufacturer": null,
+      "relative_path": "data/playbooks/uart_physical_layer_debug.md",
+      "sha256": "8b4338b7cce00f6ddd77b73a783961e6e88d210c4ce85515b58f05265a3c7e83",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "UART physical-layer debug: wiring and voltage levels, bit-time and baud-rate measurement, framing errors and garbage characters.",
+      "triggers": [
+        "UART_GARBAGE",
+        "UART_FRAMING_ERROR",
+        "UART_NO_OUTPUT"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    },
+    {
+      "doc_id": "safety:high_voltage_and_ac_mains",
+      "doc_type": "SAFETY_SOP",
+      "title": "High Voltage and AC Mains Safety SOP",
+      "manufacturer": null,
+      "relative_path": "data/safety/high_voltage_and_ac_mains.md",
+      "sha256": "a3a8b692054706716e8ceb953de0de12aaab22b574640d38c3dbf3d24ca8ee56",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "Safety SOP for reports involving AC mains or high voltage: disconnect, verify stored energy is discharged, and keep mains work out of bench-triage scope.",
+      "triggers": [
+        "HIGH_VOLTAGE",
+        "AC_MAINS"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    },
+    {
+      "doc_id": "safety:smoke_short_and_thermal",
+      "doc_type": "SAFETY_SOP",
+      "title": "Smoke, Short Circuit and Thermal Hazard SOP",
+      "manufacturer": null,
+      "relative_path": "data/safety/smoke_short_and_thermal.md",
+      "sha256": "5a55304f6c42f6a0648b51d021ed20c301cc457e6f7034f709cb0731188cd484",
+      "page_count": null,
+      "eligible": true,
+      "ineligible_reason": null,
+      "summary": "Safety SOP for smoke, burning smell, sparks, suspected short circuits or dangerous heat: power off, isolate and inspect visually before any live testing.",
+      "triggers": [
+        "BURNING_OR_SMOKE",
+        "SHORT_CIRCUIT",
+        "THERMAL_HAZARD"
+      ],
+      "part_numbers": [],
+      "aliases": [],
+      "variants": []
+    }
+  ]
+}
