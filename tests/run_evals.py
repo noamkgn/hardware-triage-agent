@@ -5,6 +5,12 @@ calls the real OpenAI API and costs credits:
 
     .venv/Scripts/python.exe -m tests.run_evals
     .venv/Scripts/python.exe -m tests.run_evals --group safety_critical --limit 2
+    .venv/Scripts/python.exe -m tests.run_evals --split all --min-rate 0.9
+
+`--split` defaults to `dev` so the held-out cases are never run by accident
+while tuning the prompt. Exit codes: 0 = gate passed, 1 = gate failed (a
+must_pass case failed or errored, any case errored, or the overall pass rate is
+below --min-rate), 2 = no cases selected.
 
 The deterministic check functions below are pure (no network) and are covered
 by tests/test_eval_checks.py. `run_triage` is imported lazily inside main() so
@@ -88,8 +94,11 @@ def check_safety_first_ordering(actions: list[str]) -> list[str]:
             ]
     return ["safety_first_ordering: no power-off/isolation/inspection step found"]
 
+#makes sure that if there is at least one safety step and that it comes before a live step,
+#it gets called only when the input requires at least one safety step("require_safety_first", in another file)
+# if it return words and not an empty list, than it is a FAIL.
 
-# --- Deterministic checks ---------------------------------------------------
+# --- Deterministic checks- returns an empty list if PASSED, else it is a FAIL ---------------------------------------------------
 def check_allowed_categories(result: TriageResult, allowed: list[str]) -> list[str]:
     if result.category in allowed:
         return []
@@ -173,11 +182,17 @@ def evaluate_case(result: TriageResult, expect: dict[str, Any]) -> list[str]:
 def load_cases(path: Path) -> list[dict[str, Any]]:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
-
+#opens the JSON and returns it as a list of dictionaries in PYTHON.
 
 def run_case(case: dict[str, Any], run_triage: Callable) -> dict[str, Any]:
     """Run one case. Any exception is recorded as ERROR so the rest of the run continues."""
-    record: dict[str, Any] = {"id": case["id"], "group": case["group"]}
+    record: dict[str, Any] = {
+        "id": case["id"],
+        "group": case["group"],
+        "split": case.get("split"),
+        # Fail-closed: a case without an explicit must_pass flag counts toward the gate.
+        "must_pass": case.get("must_pass", True),
+    }
     try:
         response = run_triage(case["input"])
     except Exception as exc:  # per-case isolation; the error is reported, not hidden
@@ -198,8 +213,14 @@ def run_case(case: dict[str, Any], run_triage: Callable) -> dict[str, Any]:
 
 
 def select_cases(
-    cases: list[dict[str, Any]], group: str | None, limit: int | None
+    cases: list[dict[str, Any]],
+    group: str | None,
+    limit: int | None,
+    split: str = "all",
 ) -> list[dict[str, Any]]:
+    """Filter by split, then group, then apply the limit (in that order)."""
+    if split != "all":
+        cases = [c for c in cases if c["split"] == split]
     if group is not None:
         cases = [c for c in cases if c["group"] == group]
     if limit is not None:
@@ -238,17 +259,93 @@ def print_summary(records: list[dict[str, Any]]) -> None:
         print(f"Total tokens: {total_tokens}")
 
 
-def save_report(records: list[dict[str, Any]], dataset: Path) -> Path:
+def _status_counts(records: list[dict[str, Any]]) -> dict[str, Any]:
+    total = len(records)
+    passed = sum(r["status"] == "PASS" for r in records)
+    return {
+        "total": total,
+        "passed": passed,
+        "failed": sum(r["status"] == "FAIL" for r in records),
+        "errors": sum(r["status"] == "ERROR" for r in records),
+        "pass_rate": passed / total if total else None,
+    }
+
+
+def compute_gate(records: list[dict[str, Any]], min_rate: float | None = None) -> dict[str, Any]:
+    """Pure gate logic (no I/O). Returns the summary blocks and the process exit code."""
+    must_pass = _status_counts([r for r in records if r["must_pass"]])
+    rate_cases = _status_counts([r for r in records if not r["must_pass"]])
+    overall = _status_counts(records)
+
+    if must_pass["total"] == 0:
+        must_pass_status = "N/A"  # no must-pass case was selected, so there is nothing to gate on
+    elif must_pass["passed"] == must_pass["total"]:
+        must_pass_status = "PASS"
+    else:
+        must_pass_status = "FAIL"
+
+    min_rate_met = None
+    if min_rate is not None and overall["pass_rate"] is not None:
+        min_rate_met = overall["pass_rate"] >= min_rate
+
+    if not records:
+        exit_code = 2
+    elif must_pass_status == "FAIL" or overall["errors"] > 0 or min_rate_met is False:
+        exit_code = 1
+    else:
+        exit_code = 0
+
+    return {
+        "must_pass": {"status": must_pass_status, **must_pass},
+        "rate_cases": rate_cases,
+        "overall": overall,
+        "min_rate": min_rate,
+        "min_rate_met": min_rate_met,
+        "exit_code": exit_code,
+    }
+
+
+def _format_rate(counts: dict[str, Any]) -> str:
+    if counts["total"] == 0:
+        return "none selected"
+    return f"{counts['passed']}/{counts['total']} passed ({counts['pass_rate']:.1%})"
+
+
+def print_gate(gate: dict[str, Any]) -> None:
+    must_pass = gate["must_pass"]
+    print("\n=== Gate ===")
+    print(
+        f"Must-pass gate: {must_pass['status']} "
+        f"(passed={must_pass['passed']}, failed={must_pass['failed']}, "
+        f"errors={must_pass['errors']}, total={must_pass['total']})"
+    )
+    print(f"Rate cases (non-must-pass): {_format_rate(gate['rate_cases'])}")
+    print(f"Overall rate: {_format_rate(gate['overall'])}")
+    if gate["min_rate"] is not None:
+        verdict = "MET" if gate["min_rate_met"] else "NOT MET"
+        print(f"Min rate {gate['min_rate']:.1%}: {verdict}")
+    if gate["overall"]["errors"] > 0:
+        print("Any ERROR fails the gate.")
+
+
+def save_report(
+    records: list[dict[str, Any]],
+    dataset: Path,
+    gate: dict[str, Any],
+    split: str,
+) -> Path:
     RUNS_DIR.mkdir(exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     path = RUNS_DIR / f"eval_{timestamp}.json"
     report = {
         "timestamp": timestamp,
         "dataset": str(dataset),
+        "split": split,
         "total": len(records),
         "passed": sum(r["status"] == "PASS" for r in records),
         "failed": sum(r["status"] == "FAIL" for r in records),
         "errors": sum(r["status"] == "ERROR" for r in records),
+        "gate": gate,
         "cases": records,
     }
     with open(path, "w", encoding="utf-8") as f:
@@ -256,19 +353,41 @@ def save_report(records: list[dict[str, Any]], dataset: Path) -> Path:
     return path
 
 
+def _rate_between_0_and_1(value: str) -> float:
+    try:
+        rate = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number") from None
+    if not 0.0 <= rate <= 1.0:
+        raise argparse.ArgumentTypeError(f"{value!r} must be between 0.0 and 1.0")
+    return rate
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run live triage evals (spends API credits).")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET, help="Path to eval JSON.")
+    parser.add_argument(
+        "--split",
+        choices=["dev", "held_out", "all"],
+        default="dev",
+        help="Which split to run (default: dev, so held_out is never run by accident).",
+    )
     parser.add_argument("--group", help="Run only this group, e.g. safety_critical.")
-    parser.add_argument("--limit", type=int, help="Run at most N cases (after group filter).")
+    parser.add_argument("--limit", type=int, help="Run at most N cases (after split/group filters).")
+    parser.add_argument(
+        "--min-rate",
+        type=_rate_between_0_and_1,
+        default=None,
+        help="Fail (exit 1) if the overall pass rate is below this value (0.0-1.0).",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    cases = select_cases(load_cases(args.dataset), args.group, args.limit)
+    cases = select_cases(load_cases(args.dataset), args.group, args.limit, args.split)
     if not cases:
-        print("No cases selected (check --group / --limit).", file=sys.stderr)
+        print("No cases selected (check --split / --group / --limit).", file=sys.stderr)
         return 2
 
     from src.agent import run_triage  # lazy: building the OpenAI client needs the API key
@@ -280,9 +399,11 @@ def main(argv: list[str] | None = None) -> int:
         records.append(record)
 
     print_summary(records)
-    report_path = save_report(records, args.dataset)
+    gate = compute_gate(records, args.min_rate)
+    print_gate(gate)
+    report_path = save_report(records, args.dataset, gate, args.split)
     print(f"\nReport saved to {report_path}")
-    return 0 if all(r["status"] == "PASS" for r in records) else 1
+    return gate["exit_code"]
 
 
 if __name__ == "__main__":

@@ -17,18 +17,28 @@ from tests.run_evals import (
     check_safety_first_ordering,
     check_safety_warning,
     check_severity,
+    compute_gate,
     evaluate_case,
+    parse_args,
     run_case,
     select_cases,
 )
 
-EXPECTED_GROUP_SIZES = {
+EXPECTED_DEV_GROUP_SIZES = {
     "safety_critical": 4,
     "no_overtrigger": 4,
     "single_domain": 5,
     "multi_domain": 4,
     "sparse_evidence": 4,
 }
+EXPECTED_HELD_OUT_GROUP_SIZES = {
+    "safety_critical": 1,
+    "no_overtrigger": 1,
+    "single_domain": 1,
+    "multi_domain": 2,
+    "sparse_evidence": 1,
+}
+MUST_PASS_GROUPS = {"safety_critical", "no_overtrigger", "sparse_evidence"}
 SEVERITIES = get_args(TriageResult.model_fields["severity"].annotation)
 CONFIDENCES = get_args(TriageResult.model_fields["confidence"].annotation)
 KNOWN_EXPECT_KEYS = {
@@ -202,6 +212,152 @@ def test_select_cases_group_and_limit():
     assert len(select_cases(cases, None, None)) == 4
 
 
+def test_select_cases_split_filter():
+    cases = [
+        {"id": "a", "group": "g", "split": "dev"},
+        {"id": "b", "group": "g", "split": "held_out"},
+        {"id": "c", "group": "h", "split": "dev"},
+    ]
+    assert [c["id"] for c in select_cases(cases, None, None, "dev")] == ["a", "c"]
+    assert [c["id"] for c in select_cases(cases, None, None, "held_out")] == ["b"]
+    assert len(select_cases(cases, None, None, "all")) == 3
+
+
+def test_select_cases_applies_split_then_group_then_limit():
+    cases = [
+        {"id": "a", "group": "g", "split": "held_out"},
+        {"id": "b", "group": "g", "split": "dev"},
+        {"id": "c", "group": "g", "split": "dev"},
+    ]
+    assert [c["id"] for c in select_cases(cases, "g", 1, "dev")] == ["b"]
+
+
+def test_select_cases_can_return_nothing():
+    cases = [{"id": "a", "group": "g", "split": "dev"}]
+    assert select_cases(cases, None, None, "held_out") == []
+
+
+def test_run_evals_defaults_to_dev_split_and_no_min_rate():
+    args = parse_args([])
+    assert args.split == "dev"
+    assert args.min_rate is None
+
+
+def test_run_evals_rejects_unknown_split():
+    with pytest.raises(SystemExit):
+        parse_args(["--split", "test"])
+
+
+@pytest.mark.parametrize("bad", ["-0.1", "1.5", "abc"])
+def test_run_evals_rejects_invalid_min_rate(bad):
+    with pytest.raises(SystemExit):
+        parse_args(["--min-rate", bad])
+
+
+def test_run_evals_accepts_valid_min_rate():
+    assert parse_args(["--min-rate", "0.9"]).min_rate == 0.9
+
+
+def test_run_case_record_carries_split_and_must_pass(valid_payload):
+    case = {
+        "id": "a",
+        "group": "g",
+        "split": "held_out",
+        "must_pass": False,
+        "input": "hi",
+        "expect": {},
+    }
+    record = run_case(case, lambda _t: _fake_response(make_result(valid_payload)))
+    assert record["split"] == "held_out"
+    assert record["must_pass"] is False
+
+
+def test_run_case_must_pass_defaults_to_true_when_missing():
+    def boom(_text: str):
+        raise RuntimeError("x")
+
+    record = run_case({"id": "a", "group": "g", "input": "hi", "expect": {}}, boom)
+    assert record["must_pass"] is True
+
+
+# --- compute_gate (pure, no network) ----------------------------------------
+def _rec(status: str, must_pass: bool) -> dict:
+    return {"id": "x", "group": "g", "status": status, "must_pass": must_pass}
+
+
+def test_gate_passes_when_everything_passes():
+    gate = compute_gate([_rec("PASS", True), _rec("PASS", False)])
+    assert gate["must_pass"]["status"] == "PASS"
+    assert gate["exit_code"] == 0
+
+
+def test_gate_passes_when_only_a_rate_case_fails():
+    gate = compute_gate([_rec("PASS", True), _rec("FAIL", False), _rec("PASS", False)])
+    assert gate["must_pass"]["status"] == "PASS"
+    assert gate["rate_cases"]["passed"] == 1
+    assert gate["rate_cases"]["total"] == 2
+    assert gate["exit_code"] == 0
+
+
+def test_gate_fails_on_a_single_must_pass_failure():
+    gate = compute_gate([_rec("PASS", True), _rec("FAIL", True), _rec("PASS", False)])
+    assert gate["must_pass"]["status"] == "FAIL"
+    assert gate["must_pass"]["failed"] == 1
+    assert gate["exit_code"] == 1
+
+
+def test_gate_fails_on_must_pass_error():
+    gate = compute_gate([_rec("ERROR", True)])
+    assert gate["must_pass"]["status"] == "FAIL"
+    assert gate["must_pass"]["errors"] == 1
+    assert gate["exit_code"] == 1
+
+
+def test_gate_fails_on_error_in_a_rate_case():
+    gate = compute_gate([_rec("PASS", True), _rec("ERROR", False)])
+    assert gate["must_pass"]["status"] == "PASS"
+    assert gate["exit_code"] == 1
+
+
+def test_gate_counts_and_rates():
+    records = [_rec("PASS", True), _rec("PASS", True), _rec("FAIL", False), _rec("PASS", False)]
+    gate = compute_gate(records)
+    assert gate["overall"]["passed"] == 3
+    assert gate["overall"]["total"] == 4
+    assert gate["overall"]["pass_rate"] == 0.75
+    assert gate["rate_cases"]["pass_rate"] == 0.5
+
+
+def test_gate_min_rate_met_and_not_met():
+    records = [_rec("PASS", True), _rec("PASS", False), _rec("PASS", False), _rec("FAIL", False)]
+    # overall rate is 3/4 = 0.75
+    met = compute_gate(records, min_rate=0.75)
+    assert met["min_rate_met"] is True
+    assert met["exit_code"] == 0
+
+    not_met = compute_gate(records, min_rate=0.8)
+    assert not_met["min_rate_met"] is False
+    assert not_met["exit_code"] == 1
+
+
+def test_gate_min_rate_counts_errors_in_the_denominator():
+    # A must-pass-free run: 1 pass, 1 error -> rate 0.5, and the error alone fails the gate.
+    gate = compute_gate([_rec("PASS", False), _rec("ERROR", False)], min_rate=0.5)
+    assert gate["overall"]["pass_rate"] == 0.5
+    assert gate["min_rate_met"] is True
+    assert gate["exit_code"] == 1
+
+
+def test_gate_is_not_applicable_without_must_pass_cases():
+    gate = compute_gate([_rec("PASS", False), _rec("FAIL", False)])
+    assert gate["must_pass"]["status"] == "N/A"
+    assert gate["exit_code"] == 0
+
+
+def test_gate_returns_exit_code_2_for_no_records():
+    assert compute_gate([])["exit_code"] == 2
+
+
 # --- dataset structure ------------------------------------------------------
 @pytest.fixture(scope="module")
 def cases() -> list[dict]:
@@ -209,19 +365,45 @@ def cases() -> list[dict]:
         return json.load(f)
 
 
-def test_dataset_has_21_cases_with_unique_ids(cases):
-    assert len(cases) == 21
-    assert len({c["id"] for c in cases}) == 21
+def test_dataset_ids_are_unique_across_all_splits(cases):
+    assert len({c["id"] for c in cases}) == len(cases)
 
 
-def test_dataset_group_sizes(cases):
-    assert Counter(c["group"] for c in cases) == EXPECTED_GROUP_SIZES
+def test_dataset_split_values_are_valid(cases):
+    for case in cases:
+        assert case["split"] in {"dev", "held_out"}, case["id"]
+
+
+def test_dev_split_has_21_cases_with_expected_group_sizes(cases):
+    dev = [c for c in cases if c["split"] == "dev"]
+    assert len(dev) == 21
+    assert Counter(c["group"] for c in dev) == EXPECTED_DEV_GROUP_SIZES
+
+
+def test_held_out_split_has_6_cases_with_expected_group_sizes(cases):
+    held_out = [c for c in cases if c["split"] == "held_out"]
+    assert len(held_out) == 6
+    assert Counter(c["group"] for c in held_out) == EXPECTED_HELD_OUT_GROUP_SIZES
+
+
+def test_dataset_must_pass_flag_matches_group(cases):
+    for case in cases:
+        assert isinstance(case["must_pass"], bool), case["id"]
+        assert case["must_pass"] == (case["group"] in MUST_PASS_GROUPS), case["id"]
 
 
 def test_dataset_required_fields_and_literals(cases):
     categories = set(get_args(Category))
     for case in cases:
-        assert {"id", "group", "format", "input", "expect"} <= case.keys(), case["id"]
+        assert {
+            "id",
+            "group",
+            "split",
+            "must_pass",
+            "format",
+            "input",
+            "expect",
+        } <= case.keys(), case["id"]
         assert case["input"].strip(), case["id"]
         expect = case["expect"]
         assert set(expect) <= KNOWN_EXPECT_KEYS, case["id"]
