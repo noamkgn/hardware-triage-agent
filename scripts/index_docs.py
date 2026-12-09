@@ -1,3 +1,6 @@
+#The purpose of scripts/index_docs.py is to act as the project's "automated librarian": whenever you add, update, 
+# or delete a file in the knowledge directories (safety/, playbooks/, datasheets/), you run this script and it updates 
+# data/catalog.json so that it stays in sync with what is actually on disk.
 """Build `data/catalog.json` from the knowledge-base files on disk.
 
 Scans ONLY:
@@ -58,6 +61,10 @@ def markdown_title(path: Path) -> str:
                     return title
     return path.stem
 
+# Extracts the default title from a Markdown file by scanning line by line
+# for the first non-empty H1 heading (`# `), stripping any UTF-8 BOM and
+# trailing whitespace; falls back to the filename stem if none is found.
+
 
 def inspect_pdf(path: Path) -> tuple[int | None, str | None]:
     """Return (page_count, ineligible_reason). The reason is None for an eligible PDF."""
@@ -79,6 +86,10 @@ def inspect_pdf(path: Path) -> tuple[int | None, str | None]:
         return page_count, f"EXCEEDS_MAX_PAGES_{MAX_PDF_PAGES}"
     return page_count, None
 
+# Validates a PDF file by attempting to open it (handling empty-password
+# permission locks), counting its pages, and enforcing MAX_PDF_PAGES.
+# Returns (page_count, ineligible_reason), where ineligible_reason is None
+# if the PDF is readable and within the page limit; errors are logged to stderr.
 
 def build_entry(
     path: Path,
@@ -87,7 +98,7 @@ def build_entry(
     project_root: Path,
     existing: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    is_pdf = path.suffix == ".pdf"
+    is_pdf = path.suffix.lower() == ".pdf"
 
     page_count: int | None = None
     ineligible_reason: str | None = None
@@ -126,6 +137,14 @@ def build_entry(
         "variants": fields["variants"],
     }
 
+# Builds a single catalog entry dictionary for one document on disk.
+# Recomputes technical metadata (relative path, sha256, PDF page count, and
+# eligibility) on every run while preserving any hand-curated fields listed
+# in MANUAL_FIELDS from an existing catalog entry.
+
+# The role of build_entry is to build the catalog metadata entry for a single file — recalculating all technical data from
+#  disk while preserving the manual fields that were already defined for it previously.
+
 
 def load_existing(catalog_path: Path) -> dict[str, dict[str, Any]]:
     """Existing entries by doc_id. A broken catalog is an error: never overwrite curated data."""
@@ -143,6 +162,13 @@ def load_existing(catalog_path: Path) -> dict[str, dict[str, Any]]:
         )
     return {doc["doc_id"]: doc for doc in catalog.get("documents", [])}
 
+# Loads an existing catalog.json into a {doc_id: entry} lookup dict so manual
+# fields can be preserved on re-runs. Returns {} if no catalog exists yet, and
+# raises ValueError on invalid JSON or mismatched schema_version to avoid
+# silently overwriting hand-curated metadata.
+
+# The purpose of load_existing is to load the existing catalog.json before the script rewrites it, 
+# so you don't lose what you manually edited in it.
 
 def build_catalog(
     data_dir: Path, catalog_path: Path, project_root: Path | None = None
@@ -177,6 +203,10 @@ def build_catalog(
     return catalog
 
 
+# Orchestrates a full deterministic rebuild of catalog.json: loads existing
+# manual metadata, scans the configured SOURCES folders, drops entries for
+# missing files, writes normalized UTF-8/LF JSON to disk, and returns the dict.
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Index knowledge-base documents into catalog.json.")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR, help="Path to data/.")
@@ -188,6 +218,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     return parser.parse_args(argv)
 
+# Parses CLI flags into an argparse.Namespace with `data_dir` and `catalog` Paths.
+# Accepts an optional `argv` list (defaulting to sys.argv when None) so tests
+# can invoke the CLI parser directly without patching sys.argv.
+
+#The purpose of parse_args is to read the command-line options (flags) you typed in the terminal when running the script
+#  — --data-dir and --catalog — and return them in a single structured object.
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
@@ -202,3 +238,9 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# CLI entry point: parses command-line flags, resolves the default catalog path
+# inside data_dir if --catalog was omitted, runs build_catalog(), prints a brief
+# summary to stdout, and returns exit code 0 on success.
+
+# main is the entry point of the script

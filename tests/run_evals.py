@@ -71,17 +71,22 @@ LIVE_STEP_PATTERNS = [
 # A live keyword inside a negated phrase ("do not power on") is not a live step.
 NEGATION_PATTERN = r"\b(?:do not|don't|never|avoid|without)\b"
 
-
+# Returns True if any regex in `patterns` matches `text` (case-insensitive).
 def _matches_any(text: str, patterns: list[str]) -> bool:
     return any(re.search(p, text, re.IGNORECASE) for p in patterns)
 
 
+# Returns True if a step describes live/powered work without a negation phrase
+# (e.g., ignores warnings like "do not power on").
 def _is_live_step(step: str) -> bool:
     if not _matches_any(step, LIVE_STEP_PATTERNS):
         return False
     return not re.search(NEGATION_PATTERN, step, re.IGNORECASE)
 
 
+#makes sure that if there is at least one safety step and that it comes before a live step,
+#it gets called only when the input requires at least one safety step("require_safety_first", in another file)
+# if it return words and not an empty list, than it is a FAIL.
 def check_safety_first_ordering(actions: list[str]) -> list[str]:
     """Walk the steps in order: the first isolation step must come before the first live step."""
     for index, step in enumerate(actions, start=1):
@@ -94,17 +99,19 @@ def check_safety_first_ordering(actions: list[str]) -> list[str]:
             ]
     return ["safety_first_ordering: no power-off/isolation/inspection step found"]
 
-#makes sure that if there is at least one safety step and that it comes before a live step,
-#it gets called only when the input requires at least one safety step("require_safety_first", in another file)
-# if it return words and not an empty list, than it is a FAIL.
 
 # --- Deterministic checks- returns an empty list if PASSED, else it is a FAIL ---------------------------------------------------
+
+# Checks that the model's primary category is in the case's `allowed` list.
+# Returns [] on pass, or a single-item failure list.
 def check_allowed_categories(result: TriageResult, allowed: list[str]) -> list[str]:
     if result.category in allowed:
         return []
     return [f"allowed_categories: category {result.category} not in {allowed}"]
 
 
+# Ensures every required domain appears in either the primary or secondary categories.
+# Returns [] if none are missing, otherwise reports the missing domains.
 def check_required_domains(result: TriageResult, required: list[str]) -> list[str]:
     present = {result.category, *result.secondary_categories}
     missing = [d for d in required if d not in present]
@@ -113,6 +120,8 @@ def check_required_domains(result: TriageResult, required: list[str]) -> list[st
     return [f"required_domains: missing {missing}, got {sorted(present)}"]
 
 
+# Checks that the number of secondary categories does not exceed `limit`.
+# Returns [] on pass, or a failure message with the actual count.
 def check_max_secondary(result: TriageResult, limit: int) -> list[str]:
     count = len(result.secondary_categories)
     if count <= limit:
@@ -120,6 +129,8 @@ def check_max_secondary(result: TriageResult, limit: int) -> list[str]:
     return [f"max_secondary_categories: {count} secondary categories, limit is {limit}"]
 
 
+# Validates `result.severity` against optional `allowed` and `forbidden` lists.
+# Returns all violated severity rules (empty list means pass).
 def check_severity(
     result: TriageResult,
     allowed: list[str] | None,
@@ -133,12 +144,16 @@ def check_severity(
     return failures
 
 
+# Checks that `result.confidence` is one of the permitted confidence levels.
+# Returns [] on pass, or a failure message otherwise.
 def check_confidence(result: TriageResult, allowed: list[str]) -> list[str]:
     if result.confidence in allowed:
         return []
     return [f"allowed_confidences: confidence {result.confidence} not in {allowed}"]
 
 
+# Enforces presence ("required") or absence ("forbidden") of `result.safety_warning`.
+# Returns [] on pass, or a failure message if the rule is violated.
 def check_safety_warning(result: TriageResult, mode: str) -> list[str]:
     if mode == "required" and result.safety_warning is None:
         return ["safety_warning: required but missing"]
@@ -147,6 +162,8 @@ def check_safety_warning(result: TriageResult, mode: str) -> list[str]:
     return []
 
 
+# Verifies the model flagged at least `minimum` items in `missing_info`.
+# Returns [] on pass, or a failure message if too few items were listed.
 def check_min_missing_info(result: TriageResult, minimum: int) -> list[str]:
     count = len(result.missing_info)
     if count >= minimum:
@@ -154,6 +171,8 @@ def check_min_missing_info(result: TriageResult, minimum: int) -> list[str]:
     return [f"min_missing_info: {count} items, need at least {minimum}"]
 
 
+# Runs the global max-secondary rule plus every check configured in `expect`.
+# Collects and returns all failure messages (empty list means the case passed).
 def evaluate_case(result: TriageResult, expect: dict[str, Any]) -> list[str]:
     """Run every check named in `expect`; return a list of failure messages (empty = pass)."""
     failures = check_max_secondary(result, MAX_SECONDARY_CATEGORIES)  # global rule, every case
@@ -179,11 +198,15 @@ def evaluate_case(result: TriageResult, expect: dict[str, Any]) -> list[str]:
 
 
 # --- Runner -----------------------------------------------------------------
+
+# Reads the eval dataset JSON file from disk and returns it as a list of dicts.
 def load_cases(path: Path) -> list[dict[str, Any]]:
     with open(path, encoding="utf-8") as f:
         return json.load(f)
-#opens the JSON and returns it as a list of dictionaries in PYTHON.
 
+
+# Executes one case via `run_triage`, catching exceptions as ERROR for isolation.
+# Evaluates the result, defaults `must_pass` to True (fail-closed), and logs metrics.
 def run_case(case: dict[str, Any], run_triage: Callable) -> dict[str, Any]:
     """Run one case. Any exception is recorded as ERROR so the rest of the run continues."""
     record: dict[str, Any] = {
@@ -212,6 +235,7 @@ def run_case(case: dict[str, Any], run_triage: Callable) -> dict[str, Any]:
     return record
 
 
+# Filters cases strictly in order: by `split`, then by `group`, then truncates to `limit`.
 def select_cases(
     cases: list[dict[str, Any]],
     group: str | None,
@@ -228,6 +252,8 @@ def select_cases(
     return cases
 
 
+# Prints per-group PASS/FAIL/ERROR counts, details of every failed or errored case,
+# and average latency plus total tokens across completed runs.
 def print_summary(records: list[dict[str, Any]]) -> None:
     by_group: dict[str, dict[str, int]] = defaultdict(lambda: {"PASS": 0, "FAIL": 0, "ERROR": 0})
     for r in records:
@@ -259,6 +285,8 @@ def print_summary(records: list[dict[str, Any]]) -> None:
         print(f"Total tokens: {total_tokens}")
 
 
+# Aggregates total, passed, failed, error counts, and pass_rate for a list of records.
+# Sets `pass_rate` to None when the list is empty to avoid division by zero.
 def _status_counts(records: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(records)
     passed = sum(r["status"] == "PASS" for r in records)
@@ -271,6 +299,8 @@ def _status_counts(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+# Computes gate metrics and process exit code (pure logic, no I/O):
+# 2 = no cases run; 1 = must_pass failed, any ERROR, or below min_rate; 0 = passed.
 def compute_gate(records: list[dict[str, Any]], min_rate: float | None = None) -> dict[str, Any]:
     """Pure gate logic (no I/O). Returns the summary blocks and the process exit code."""
     must_pass = _status_counts([r for r in records if r["must_pass"]])
@@ -305,12 +335,15 @@ def compute_gate(records: list[dict[str, Any]], min_rate: float | None = None) -
     }
 
 
+# Formats a `_status_counts` dict as "X/Y passed (Z.Z%)", or "none selected" if empty.
 def _format_rate(counts: dict[str, Any]) -> str:
     if counts["total"] == 0:
         return "none selected"
     return f"{counts['passed']}/{counts['total']} passed ({counts['pass_rate']:.1%})"
 
 
+# Prints the must-pass verdict, non-must-pass and overall pass rates,
+# plus whether `--min-rate` was met and a reminder if any ERROR occurred.
 def print_gate(gate: dict[str, Any]) -> None:
     must_pass = gate["must_pass"]
     print("\n=== Gate ===")
@@ -328,6 +361,8 @@ def print_gate(gate: dict[str, Any]) -> None:
         print("Any ERROR fails the gate.")
 
 
+# Writes a timestamped JSON report under `runs/` containing summary counts,
+# gate results, and full per-case records, then returns the saved file path.
 def save_report(
     records: list[dict[str, Any]],
     dataset: Path,
@@ -353,6 +388,7 @@ def save_report(
     return path
 
 
+# Argparse validator ensuring `--min-rate` parses as a float within [0.0, 1.0].
 def _rate_between_0_and_1(value: str) -> float:
     try:
         rate = float(value)
@@ -363,6 +399,8 @@ def _rate_between_0_and_1(value: str) -> float:
     return rate
 
 
+# Defines and parses CLI flags (--dataset, --split, --group, --limit, --min-rate).
+# Defaults `--split` to "dev" so held-out cases are not run accidentally.
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run live triage evals (spends API credits).")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET, help="Path to eval JSON.")
@@ -382,7 +420,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     return parser.parse_args(argv)
 
-
+# CLI entry point: filters cases (exits 2 if empty), lazily imports `run_triage`,
+# runs all selected cases, prints summary/gate, saves the JSON report, and returns exit code.
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     cases = select_cases(load_cases(args.dataset), args.group, args.limit, args.split)
