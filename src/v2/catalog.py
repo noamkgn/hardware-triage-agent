@@ -1,4 +1,4 @@
-# The deterministic engine (without an LLM) that decides which documents to load for a single run. It loads the document
+# Catalog.py is the deterministic engine (without an LLM) that decides which documents to load for a single run. It loads the document
 # index, identifies part names and safety warning keywords in the user's text, combines them with the Router's picks under budget 
 # constraints, and returns a final loading plan (RetrievalPlan).
 
