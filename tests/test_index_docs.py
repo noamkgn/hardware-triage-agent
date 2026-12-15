@@ -330,4 +330,8 @@ def test_committed_catalog_matches_disk_and_uses_canonical_safety_triggers(tmp_p
     ]
     for doc in docs.values():
         assert doc["summary"].strip(), doc["doc_id"]
-        assert doc["triggers"], doc["doc_id"]
+        if doc["doc_type"] == "DATASHEET":
+            assert doc["part_numbers"], doc["doc_id"]
+            assert doc["triggers"] == [], doc["doc_id"]
+        else:
+            assert doc["triggers"], doc["doc_id"]
