@@ -377,10 +377,14 @@ def build_retrieval_plan(
 ) -> RetrievalPlan:
     """Union the deterministic matches with the Router's picks and apply the budgets.
 
-    Safety SOPs are uncapped. Playbooks keep Router order up to `max_playbooks`.
-    Datasheets are budgeted by `max_datasheets`; only an eligible, distinct document
-    consumes a slot, and eligible Router-picked datasheets are served first. Router datasheet ids not already covered by a mentioned part
-    get a synthesized `PartResolution` so the audit trail and `loaded_doc_ids` agree.
+    Safety SOPs are uncapped (deterministic matches plus Router picks). Playbooks keep
+    Router order up to `max_playbooks`. Datasheets are budgeted by `max_datasheets`; only
+    an eligible, distinct document consumes a slot.
+
+    A Router-picked DATASHEET is honoured only when `lookup_part` matched its doc_id for at
+    least one candidate part (Router-mentioned or found in the report text). Verified, eligible
+    Router datasheets are served first, in Router order. Any other Router DATASHEET is added to
+    `ignored_router_doc_ids`: it is never loaded and never gets a synthesized `PartResolution`.
     """
     if max_playbooks < 0 or max_datasheets < 0:
         raise ValueError("max_playbooks and max_datasheets must be non-negative.")
@@ -400,9 +404,18 @@ def build_retrieval_plan(
     mentioned = [part.strip() for part in router_mentioned_parts if part.strip()]
     candidates = _dedupe_casefold(mentioned + list(extract_catalog_parts_from_text(user_report, catalog)))
 
-    # Router-picked eligible datasheets win the budget first, in Router order. Mentioned
+    # A Router datasheet counts only if lookup_part matched it for some candidate part.
+    matches = {part: lookup_part(part, catalog) for part in candidates}
+    verified_ids = {m.entry.doc_id for m in matches.values() if m is not None}
+    for doc in router_datasheets:
+        if doc.doc_id not in verified_ids and doc.doc_id not in ignored:
+            ignored.append(doc.doc_id)
+
+    # Verified, eligible Router datasheets win the budget first, in Router order. Mentioned
     # parts that resolve to them later keep their real text and variant details.
-    datasheet_docs: list[CatalogEntry] = [doc for doc in router_datasheets if doc.eligible][:max_datasheets]
+    datasheet_docs: list[CatalogEntry] = [
+        doc for doc in router_datasheets if doc.eligible and doc.doc_id in verified_ids
+    ][:max_datasheets]
     resolutions: list[PartResolution] = []
 
 
@@ -430,15 +443,8 @@ def build_retrieval_plan(
         )
 
     for part in candidates:
-        match = lookup_part(part, catalog)
+        match = matches[part]
         resolve(part, match.entry if match else None, match.missing_variant_details if match else None)
-
-    covered = {r.matched_doc_id for r in resolutions}
-    used_names = {r.mentioned_part.casefold() for r in resolutions}
-    for entry in router_datasheets:
-        if entry.doc_id not in covered and entry.doc_id.casefold() not in used_names:
-            resolve(entry.doc_id, entry, None)
-            covered.add(entry.doc_id)
 
     loaded: list[str] = []
     for doc in (*safety_docs, *playbook_docs, *datasheet_docs):

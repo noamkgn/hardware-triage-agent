@@ -214,7 +214,7 @@ class TriagePayload(BaseModel):
     severity: Severity = Field(description="Operational impact and urgency.")
     confidence: Confidence = Field(description="Confidence based on the evidence provided.")
     safety_warning: str | None = Field(
-        description="Explicit hazard warning if there is a risk of shock, fire, injury or permanent damage; otherwise null."
+        description="Explicit hazard warning ONLY for active or imminent physical safety hazards (shock, fire, smoke, thermal burn, battery hazard, AC mains) or imminent severe hardware damage present in the reported scenario; null for routine datasheet limits or benign issues."
     )
     hypotheses: list[Hypothesis] = Field(
         description="1 to 3 candidate root causes, most likely first."

@@ -437,7 +437,7 @@ def test_negative_budget_raises(catalog):
 # Verifies loaded_doc_ids are ordered as safety SOPs, then playbooks, then datasheets.
 def test_loaded_doc_ids_order_safety_playbook_datasheet(catalog):
     plan = build_retrieval_plan(
-        "smoke from LM2596S-5.0", catalog, router_doc_ids=["playbook:a", "datasheet:tps62130"]
+        "smoke from LM2596S-5.0 and TPS62130", catalog, router_doc_ids=["playbook:a", "datasheet:tps62130"]
     )
     assert plan.loaded_doc_ids == ("safety:smoke", "playbook:a", "datasheet:tps62130")  # Router datasheet wins the slot
 
@@ -517,20 +517,33 @@ def test_missing_variant_details_orthogonal_to_status(catalog):
     missing = build_retrieval_plan("x", catalog, router_mentioned_parts=["NE555"])
     assert missing.part_resolutions[0].missing_variant_details is None
 
-# Synthesizes a LOADED PartResolution when the Router picks an eligible datasheet not mentioned as a part.
-def test_router_datasheet_id_synthesizes_resolution_eligible(catalog):
+# A Router datasheet no candidate part verified via lookup_part is ignored, never loaded or synthesized.
+def test_router_datasheet_without_lookup_match_is_ignored_eligible(catalog):
     plan = build_retrieval_plan("x", catalog, router_doc_ids=["datasheet:tps62130"])
-    assert [(r.mentioned_part, r.load_status, r.matched_doc_id) for r in plan.part_resolutions] == [
-        ("datasheet:tps62130", "LOADED", "datasheet:tps62130")
-    ]
-    assert plan.loaded_doc_ids == ("datasheet:tps62130",)
+    assert plan.part_resolutions == ()
+    assert plan.datasheet_docs == () and plan.loaded_doc_ids == ()
+    assert plan.ignored_router_doc_ids == ("datasheet:tps62130",)
 
-# Synthesizes an INELIGIBLE_* PartResolution rather than ignoring an ineligible Router datasheet.
-def test_router_datasheet_id_synthesizes_resolution_ineligible(catalog):
-    plan = build_retrieval_plan("x", catalog, router_doc_ids=["datasheet:big_soc"])
-    (r,) = plan.part_resolutions
-    assert r.load_status == "INELIGIBLE_EXCEEDS_MAX_PAGES_35" and r.matched_doc_id == "datasheet:big_soc"
-    assert plan.loaded_doc_ids == () and plan.ignored_router_doc_ids == ()
+# An unverified ineligible Router datasheet is ignored too: no synthesized INELIGIBLE_* resolution.
+def test_router_datasheet_without_lookup_match_is_ignored_ineligible(catalog):
+    plan = build_retrieval_plan("x", catalog, router_doc_ids=["datasheet:big_soc", "datasheet:big_soc"])
+    assert plan.part_resolutions == () and plan.loaded_doc_ids == ()
+    assert plan.ignored_router_doc_ids == ("datasheet:big_soc",)
+
+# A look-alike part (MAX485E vs MAX485) must not smuggle in the other part's datasheet.
+def test_lookalike_part_does_not_load_router_datasheet():
+    catalog = make_catalog(sheet("max485", part_numbers=["MAX485"], aliases=["MAX485ESA"]))
+    plan = build_retrieval_plan(
+        "MAX485E transceiver stuck",
+        catalog,
+        router_doc_ids=["datasheet:max485"],
+        router_mentioned_parts=["MAX485E"],
+    )
+    assert "datasheet:max485" not in plan.loaded_doc_ids and plan.datasheet_docs == ()
+    assert plan.ignored_router_doc_ids == ("datasheet:max485",)
+    assert [(r.mentioned_part, r.load_status, r.matched_doc_id) for r in plan.part_resolutions] == [
+        ("MAX485E", "NOT_IN_CATALOG", None)
+    ]
 
 # Does not synthesize a duplicate PartResolution when a mentioned part already maps to the Router datasheet.
 def test_router_datasheet_id_not_duplicated_when_already_covered(catalog):
@@ -550,9 +563,19 @@ def test_router_datasheet_id_covered_even_when_ineligible_or_dropped(catalog):
     assert len(plan.part_resolutions) == 3
 
 # Applies max_datasheets budget to synthesized resolutions from Router datasheet picks.
-def test_synthesized_datasheet_respects_budget(catalog):
-    plan = build_retrieval_plan("x", catalog, router_doc_ids=["datasheet:tps62130", "datasheet:lm2596"])
-    assert [r.load_status for r in plan.part_resolutions] == ["LOADED", "DROPPED_BY_BUDGET"]
+def test_verified_router_datasheets_respect_budget(catalog):
+    plan = build_retrieval_plan(
+        "x",
+        catalog,
+        router_doc_ids=["datasheet:tps62130", "datasheet:lm2596"],
+        router_mentioned_parts=["LM2596", "TPS62130"],
+    )
+    assert plan.loaded_doc_ids == ("datasheet:tps62130",)
+    assert {r.mentioned_part: r.load_status for r in plan.part_resolutions} == {
+        "LM2596": "DROPPED_BY_BUDGET",
+        "TPS62130": "LOADED",
+    }
+    assert plan.ignored_router_doc_ids == ()
 
 # Verifies max_datasheets works when increased to 2 or reduced to 0.
 def test_larger_datasheet_budget(catalog):
@@ -679,11 +702,11 @@ def test_router_datasheet_keeps_real_mentioned_part_and_variant_details(catalog)
 # Confirms an eligible Router doc_id datasheet wins the budget over an unrelated router_mentioned_part.
 def test_router_datasheet_beats_router_mentioned_parts_too(catalog):
     plan = build_retrieval_plan(
-        "x", catalog, router_doc_ids=["datasheet:lm2596"], router_mentioned_parts=["TPS62130"]
+        "x", catalog, router_doc_ids=["datasheet:lm2596"], router_mentioned_parts=["TPS62130", "LM2596"]
     )
     assert [(r.mentioned_part, r.load_status) for r in plan.part_resolutions] == [
         ("TPS62130", "DROPPED_BY_BUDGET"),
-        ("datasheet:lm2596", "LOADED"),
+        ("LM2596", "LOADED"),
     ]
 
 # Ensures an ineligible Router datasheet does not consume a budget slot needed by an eligible part.

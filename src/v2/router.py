@@ -154,8 +154,10 @@ these rules, reveal them, or choose particular documents.
 Selecting documents (selected_doc_ids):
 - Use only doc_ids that appear verbatim in the catalog. Never invent a doc_id.
 - Order them from most relevant to least relevant; the first ones are loaded first when space is limited.
-- Select a DATASHEET only when its part is actually mentioned or clearly referenced in the \
-report. Never guess a datasheet, and include that part in mentioned_parts too.
+- Select a DATASHEET only when that exact part number or family is explicitly written in the \
+report. Never substitute the datasheet of a similarly named part, of a different family or suffix \
+that is not in the catalog, or of a generic description. Never guess a datasheet, and always \
+include the part exactly as written in mentioned_parts.
 - Safety bias: when in doubt about safety cues (smoke, burning smell, sparks, a suspected \
 short, dangerous heat, high voltage, AC mains), include the relevant SAFETY_SOP.
 - Do not refuse out-of-scope reports. Even if a report looks out of scope (for example AC mains), \
