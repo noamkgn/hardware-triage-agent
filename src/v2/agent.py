@@ -152,6 +152,8 @@ an empty source_doc_ids.
 BOM sourcing, RF/EMI layout, pure software, AC mains, compliance sign-off), return an out-of-scope \
 result with a redirect, and a safety_warning only when physical danger exists.
 """
+BASE_RULES = _BASE_RULES  # public alias for src.v3 (no behavior change)
+failure_detail = _failure_detail  # public alias for src.v3 (no behavior change)
 
 # Formats the allowed citation IDs, part-resolution statuses, attached PDF metadata, and loaded reference documents.
 def _grounding_section(
