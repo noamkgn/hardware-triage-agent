@@ -128,8 +128,7 @@ def run_turn(
     turn_number = state.turn_count + 1
 
     # --- route and retrieve (catalog gate unchanged from v2) -----------------------------------
-    previous_entry = catalog.get(state.active_attachment.doc_id) if state.active_attachment else None
-    context = build_router_case_context(turn_number, state.max_turns, state.sticky_safety_doc_ids, previous_entry)
+    context = build_router_case_context(turn_number, state.max_turns, state.sticky_safety_doc_ids)
     router_result = route_turn(
         user_message, catalog, client, context,
         model=router_model, reasoning_effort=router_reasoning_effort, timeout=router_timeout,

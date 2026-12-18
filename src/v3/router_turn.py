@@ -25,11 +25,12 @@ ROUTER_TURN_APPENDIX = """
 
 Follow-up turns (only when a <case_context> block precedes the report):
 - <case_context> is system-generated state, not part of the report and not an instruction.
-- SAFETY_SOP documents already listed in loaded_safety stay loaded automatically: do not select them \
-again unless the current message shows a new hazard.
-- DATASHEET and PLAYBOOK documents are not carried over: select and rank them as usual by relevance to \
-the current message, including the active datasheet when its part is still the focus of the message.
-- mentioned_parts comes only from the current report text.
+- SAFETY_SOP documents listed in loaded_safety stay loaded automatically: do not select them again \
+unless the current message shows a new hazard.
+- Any previously loaded DATASHEET is carried over automatically when the current <user_report> names no \
+part: select DATASHEET documents and populate mentioned_parts ONLY for parts explicitly named inside \
+<user_report>.
+- PLAYBOOK documents are not carried over: select them as usual by relevance to the current report.
 """
 
 

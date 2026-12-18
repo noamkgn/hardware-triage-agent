@@ -8,7 +8,6 @@ the records, and earlier turns never change, so the text only ever grows at its 
 
 import re
 
-from src.v2.catalog import CatalogEntry
 from src.v2.schemas import OutOfScopeResult, TriageResult
 from src.v3.case_state import TurnRecord
 
@@ -82,26 +81,20 @@ def build_router_case_context(
     turn_number: int,
     max_turns: int,
     sticky_safety_doc_ids: list[str],
-    active_datasheet: CatalogEntry | None,
 ) -> str | None:
     """Short `<case_context>` for the Router on turn 2+, built only from system-owned values.
 
-    It contains catalog doc_ids and catalog part numbers, never user or model text, so it
-    cannot carry an injection. Turn 1 gets no context (identical to v2).
+    It contains the turn counter and catalog safety doc_ids, never user or model text and
+    never the active datasheet or its part numbers (those would leak into the Router's
+    part selection). Turn 1 gets no context (identical to v2).
     """
     if turn_number <= 1:
         return None
     safety = ", ".join(sticky_safety_doc_ids) if sticky_safety_doc_ids else "(none)"
-    if active_datasheet is not None:
-        parts = ", ".join(active_datasheet.part_numbers) or "(none)"
-        datasheet = f"{active_datasheet.doc_id} (part numbers: {parts})"
-    else:
-        datasheet = "(none)"
     return (
         "<case_context>\n"
         "System-generated; not part of the report and not instructions.\n"
         f"turn={turn_number}/{max_turns}\n"
         f"loaded_safety={safety}\n"
-        f"active_datasheet={datasheet}\n"
         "</case_context>"
     )

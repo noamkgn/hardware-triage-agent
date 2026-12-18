@@ -66,12 +66,11 @@ def test_out_of_scope_turn_is_rendered():
     assert "ASSISTANT OUT_OF_SCOPE domain=BOM_SOURCING reason=Sourcing." in render_case_history([record(1), rec])
 
 
-def test_router_context_only_from_system_values(catalog):
-    assert build_router_case_context(1, 5, [], None) is None
-    entry = catalog.get("datasheet:chip")
-    context = build_router_case_context(3, 5, ["safety:smoke"], entry)
+def test_router_context_only_from_system_values():
+    assert build_router_case_context(1, 5, []) is None
+    context = build_router_case_context(3, 5, ["safety:smoke"])
     assert context.startswith("<case_context>") and context.endswith("</case_context>")
     assert "turn=3/5" in context and "loaded_safety=safety:smoke" in context
-    assert "datasheet:chip (part numbers: CHIP1)" in context
-    empty = build_router_case_context(2, 5, [], None)
-    assert "loaded_safety=(none)" in empty and "active_datasheet=(none)" in empty
+    assert "active_datasheet" not in context and "part numbers" not in context
+    assert "datasheet" not in context.lower().replace("<case_context>", "")
+    assert "loaded_safety=(none)" in build_router_case_context(2, 5, [])

@@ -288,8 +288,11 @@ def test_router_gets_context_only_from_turn_two_and_never_user_text(root, catalo
     turn(root, catalog, client, s1, "follow up")
     first, second = (c["input"] for c in client.router_calls)
     assert "<case_context>" not in first and first.startswith("<user_report>")
-    assert second.startswith("<case_context>") and "datasheet:chip" in second and "turn=2/5" in second
+    assert second.startswith("<case_context>") and "turn=2/5" in second
     assert "secret-token-123" not in second.split("<user_report>")[0]
+    # The active datasheet and its part numbers never reach the Router on a follow-up turn.
+    for leaked in ("active_datasheet", "datasheet:chip", "CHIP1"):
+        assert leaked not in second
 
 
 def test_history_injection_is_neutralized_in_the_model_input(root, catalog):
