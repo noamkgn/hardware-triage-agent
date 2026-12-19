@@ -1,0 +1,13 @@
+services:
+  hw-triage-agent:
+    build: .
+    ports:
+      - "127.0.0.1:8501:8501"
+    env_file: .env
+    volumes:
+      # Persists the OpenAI file-id cache (/app/.cache/file_ids.json) across container
+      # recreation, so datasheets are not re-uploaded on every `docker compose up`.
+      - file-cache:/app/.cache
+
+volumes:
+  file-cache:

@@ -1,0 +1,35 @@
+# Secrets and environment (the API key must never enter the build context)
+.env
+.env.*
+!.env.example
+
+# Version control and editor/agent tooling
+.git
+.gitignore
+.vscode/
+.claude/
+CLAUDE.md
+
+# Python environments and bytecode
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache/
+
+# Dev-only content (not needed at runtime)
+tests/
+docs/
+scripts/
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Local runtime state and eval artifacts (OpenAI file-id cache is per API key)
+.cache/
+runs/
+output/
+*.tmp
+*.tmp.pdf
+tmp_*.pdf
