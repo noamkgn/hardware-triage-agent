@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from src.v2.agent import (
     DEFAULT_FILE_TIMEOUT_SEC,
+    DEFAULT_MAX_RETRIES,
     DEFAULT_ROUTER_TIMEOUT_SEC,
     DEFAULT_TIMEOUT_SEC,
     TRIAGE_MODEL,
@@ -59,6 +60,21 @@ _TRIAGE_EFFORTS = ("low", "medium", "high")
 _ROUTER_EFFORTS = ("none", "low")
 
 
+# Longest accepted user message (after stripping). Longer input is rejected, never truncated.
+MAX_USER_MESSAGE_CHARS = 4000
+
+
+class MessageTooLongError(ValueError):
+    """The user message exceeds MAX_USER_MESSAGE_CHARS. Raised before any API call."""
+
+    def __init__(self, length: int) -> None:
+        self.length = length
+        super().__init__(
+            f"The message is {length} characters long; the limit is {MAX_USER_MESSAGE_CHARS}. "
+            "Shorten it and send it again."
+        )
+
+
 class TurnResult(BaseModel):
     """The new state and the record of the turn that produced it."""
 
@@ -73,7 +89,7 @@ def _default_client() -> Any:
 
     from src.config import OPENAI_API_KEY
 
-    return OpenAI(api_key=OPENAI_API_KEY)
+    return OpenAI(api_key=OPENAI_API_KEY, max_retries=DEFAULT_MAX_RETRIES)
 
 
 def _sum_known(*values: int | None) -> int | None:
@@ -113,6 +129,8 @@ def run_turn(
         raise CaseClosedError(state.status)
     if not user_message or not user_message.strip():
         raise ValueError("user_message cannot be empty.")
+    if len(user_message.strip()) > MAX_USER_MESSAGE_CHARS:
+        raise MessageTooLongError(len(user_message.strip()))
     if reasoning_effort not in _TRIAGE_EFFORTS:
         raise ValueError(f"reasoning_effort must be one of {_TRIAGE_EFFORTS}, got {reasoning_effort!r}.")
     if router_reasoning_effort not in _ROUTER_EFFORTS:

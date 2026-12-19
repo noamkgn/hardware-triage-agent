@@ -51,6 +51,8 @@ TRIAGE_MODEL = "gpt-6.2-sol"  # the canvas calls this AGENT_MODEL
 DEFAULT_TIMEOUT_SEC = 120.0
 DEFAULT_ROUTER_TIMEOUT_SEC = 30.0
 DEFAULT_FILE_TIMEOUT_SEC = 60.0
+# SDK retries for the default client. The SDK default (2) can triple a 120 s timeout into ~6 minutes.
+DEFAULT_MAX_RETRIES = 1
 TriageEffort = Literal["low", "medium", "high"]
 RouterEffort = Literal["none", "low"]
 _TRIAGE_EFFORTS = ("low", "medium", "high")
@@ -252,7 +254,7 @@ def _default_client() -> Any:
 
     from src.config import OPENAI_API_KEY
 
-    return OpenAI(api_key=OPENAI_API_KEY)
+    return OpenAI(api_key=OPENAI_API_KEY, max_retries=DEFAULT_MAX_RETRIES)
 
 
 # ==============================================================================

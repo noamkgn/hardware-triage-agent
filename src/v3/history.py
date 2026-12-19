@@ -6,8 +6,7 @@ the records, and earlier turns never change, so the text only ever grows at its 
 (which keeps the prompt-cache prefix stable).
 """
 
-import re
-
+from src.v2.router import sanitize_untrusted
 from src.v2.schemas import OutOfScopeResult, TriageResult
 from src.v3.case_state import TurnRecord
 
@@ -18,14 +17,6 @@ MAX_HYPOTHESES = 3
 MAX_STEPS = 5
 MAX_MISSING_INFO = 5
 ASSISTANT_REASON_CHARS = 200
-
-_TAG_NAMES = r"user_report|case_history|case_context|reference_document|attached_datasheet"
-_TAG_START = re.compile(rf"<(\s*/?\s*(?:{_TAG_NAMES}))", re.IGNORECASE)
-
-
-def sanitize_untrusted(text: str) -> str:
-    """Neutralize lookalikes of every tag this package uses (`<tag` becomes `&lt;tag`)."""
-    return _TAG_START.sub(r"&lt;\1", text)
 
 
 def _clip(text: str, limit: int) -> str:

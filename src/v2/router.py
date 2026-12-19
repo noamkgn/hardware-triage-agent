@@ -179,14 +179,20 @@ def build_router_system_prompt(catalog: Catalog) -> str:
     return _ROUTER_RULES + format_catalog_for_router(catalog)
 
 
-# Regex matching opening or closing user_report XML tags to neutralize tag-breakout attempts.
-_TAG_START = re.compile(r"<(\s*/?\s*user_report)", re.IGNORECASE)
+# Every structural tag the v2/v3 prompts use. Only these are neutralized; ordinary text such as
+# "Vout < 3.3V" or "I2C -> MCU" never matches because the tag name must follow the "<".
+_TAG_NAMES = r"user_report|case_history|case_context|reference_document|attached_datasheet"
+_TAG_START = re.compile(rf"<(\s*/?\s*(?:{_TAG_NAMES}))", re.IGNORECASE)
+
+# Neutralizes lookalikes of the prompt's structural tags (`<tag` becomes `&lt;tag`) in untrusted text.
+def sanitize_untrusted(text: str) -> str:
+    """Neutralize lookalikes of every structural prompt tag (`<tag` becomes `&lt;tag`)."""
+    return _TAG_START.sub(r"&lt;\1", text)
 
 # Wraps the untrusted user report in <user_report> tags after neutralizing embedded tag lookalikes.
 def build_router_user_message(user_report: str) -> str:
     """The untrusted report wrapped in tags; embedded tag lookalikes are neutralized."""
-    safe = _TAG_START.sub(r"&lt;\1", user_report.strip())
-    return f"<user_report>\n{safe}\n</user_report>"
+    return f"<user_report>\n{sanitize_untrusted(user_report.strip())}\n</user_report>"
 
 
 # ==============================================================================

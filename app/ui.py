@@ -35,6 +35,7 @@ from app.ui_helpers import (  # noqa: E402
     summarize_case,
     summarize_catalog,
 )
+from src.v2.agent import DEFAULT_MAX_RETRIES  # noqa: E402
 from src.v2.catalog import Catalog, load_catalog  # noqa: E402
 from src.v2.file_cache import OpenAIFileCache  # noqa: E402
 from src.v3.case_agent import run_turn  # noqa: E402
@@ -59,7 +60,7 @@ def get_openai_resources() -> tuple[object, OpenAIFileCache]:
     """The OpenAI client and the shared file cache. Only called when a key is configured."""
     from openai import OpenAI
 
-    return OpenAI(api_key=os.environ["OPENAI_API_KEY"]), OpenAIFileCache(repo_root=PROJECT_ROOT)
+    return OpenAI(api_key=os.environ["OPENAI_API_KEY"], max_retries=DEFAULT_MAX_RETRIES), OpenAIFileCache(repo_root=PROJECT_ROOT)
 
 
 def api_key_present() -> bool:

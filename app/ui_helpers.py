@@ -230,12 +230,23 @@ class MissingApiKeyError(RuntimeError):
 def format_user_error(exc: Exception) -> str:
     """A clear one-paragraph message for the user. Never includes a traceback."""
     import openai
+    from pydantic import ValidationError
 
     from src.v2.agent import AgentError
     from src.v2.file_cache import FileCacheError
     from src.v2.router import RouterError
+    from src.v3.case_agent import MessageTooLongError
     from src.v3.case_state import CaseClosedError
 
+    if isinstance(exc, ValidationError):
+        # Raised when the model's output (or a router/triage payload built from it) fails the schema.
+        # The raw pydantic dump is deliberately not shown.
+        return (
+            "The model returned an invalid or incomplete answer, so it was rejected "
+            "(nothing was saved and the turn was not used). Try again or rephrase."
+        )
+    if isinstance(exc, MessageTooLongError):
+        return f"{exc} (the turn was not used)."
     if isinstance(exc, MissingApiKeyError) or "OPENAI_API_KEY" in str(exc):
         return "OPENAI_API_KEY is missing. Add it to the .env file in the project root and restart the app."
     if isinstance(exc, CaseClosedError):

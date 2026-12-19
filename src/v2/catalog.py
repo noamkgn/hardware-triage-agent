@@ -290,15 +290,70 @@ SAFETY_TRIGGER_PATTERNS: dict[str, re.Pattern[str]] = {
         r"\bhot\s+to\s+(?:the\s+)?touch\b",
         r"\b(?:extremely|very|dangerously)\s+hot\b",
         r"\bthermal\s+runaway\b",
+        r"\bburning\s+hot\b",
         r"\bmelt(?:s|ed|ing)\b",
         r"\bburn(?:s|ed|ing)?\s+(?:my|the|your)?\s*(?:fingers?|hands?|skin)\b",
     ),
 }
 
-# Returns the names of all safety trigger patterns matched by the user report.
+# --- Negation handling -------------------------------------------------------------------------
+# A trigger match is ignored only when the term is DIRECTLY negated inside its own clause:
+# "no smoke", "without sparks", "not overheating", "neither smoke nor sparks", "No sparks or scorching".
+# It is deliberately not a blind scan of the sentence. Anything that is not an explicit, adjacent
+# negation ("Not sure if there is smoke", "No idea why there is smoke", "No power LED, and there is
+# smoke") still fires, because a missed hazard is worse than an extra safety SOP.
+
+# Clause boundaries: . , ; : ! ? newline, a spaced dash or an em dash, and the words below.
+# A hyphen inside a word ("short-circuit") is not a boundary.
+_CLAUSE_BOUNDARY = re.compile(
+    r"[.,;:!?\n]|\s[-–]\s|—|\b(?:but|however|yet|though|although|except|and)\b", re.IGNORECASE
+)
+_NEGATION_CUE = r"(?:\b(?:no|not|without|neither)|\b(?:is|are|was|were|has|have)n't)"
+_NEGATION_MODIFIERS = (
+    r"(?:\s+(?:any|visible|obvious|noticeable|apparent|active|actual"
+    r"|(?:signs?|evidence|traces?|hints?|smell|odou?r)\s+of))*"
+)
+# Cue (plus optional modifiers) immediately before the term.
+_DIRECT_NEGATION = re.compile(rf"{_NEGATION_CUE}{_NEGATION_MODIFIERS}$", re.IGNORECASE)
+# Cue plus a short negated phrase (at most 2 words), used for "or"/"nor" continuations.
+_NEGATED_PHRASE = re.compile(
+    rf"{_NEGATION_CUE}{_NEGATION_MODIFIERS}\s+(?!(?:sure|certain|if|whether|why|idea|clear)\b)"
+    r"[\w'-]+(?:\s+[\w'-]+)?$",
+    re.IGNORECASE,
+)
+_CONJUNCTION_TAIL = re.compile(r"\b(?:or|nor)$", re.IGNORECASE)
+
+
+# Returns the part of the text before `start` that belongs to the same clause as the match.
+def _clause_prefix(text: str, start: int) -> str:
+    boundaries = list(_CLAUSE_BOUNDARY.finditer(text, 0, start))
+    return text[boundaries[-1].end() : start] if boundaries else text[:start]
+
+
+# True when the clause text before a match ends in a direct negation, or in "<negated phrase> or/nor".
+def _is_negated(prefix: str) -> bool:
+    text = prefix.rstrip()
+    if _DIRECT_NEGATION.search(text):
+        return True
+    conjunction = _CONJUNCTION_TAIL.search(text)
+    if conjunction is None:
+        return False
+    earlier = text[: conjunction.start()].rstrip()
+    return bool(_NEGATED_PHRASE.search(earlier)) or _is_negated(earlier)
+
+
+# Returns the names of all safety trigger patterns matched by the user report (ignoring directly negated terms).
 def match_safety_triggers(user_report: str) -> tuple[str, ...]:
-    """Trigger names fired by the report, in SAFETY_TRIGGER_PATTERNS order."""
-    return tuple(name for name, pattern in SAFETY_TRIGGER_PATTERNS.items() if pattern.search(user_report))
+    """Trigger names fired by the report, in SAFETY_TRIGGER_PATTERNS order.
+
+    A match counts unless the term is directly negated in its own clause (see the notes above).
+    One un-negated occurrence is enough to fire the trigger.
+    """
+    return tuple(
+        name
+        for name, pattern in SAFETY_TRIGGER_PATTERNS.items()
+        if any(not _is_negated(_clause_prefix(user_report, m.start())) for m in pattern.finditer(user_report))
+    )
 
 # Returns eligible SAFETY_SOP catalog entries whose triggers overlap the fired triggers.
 def safety_docs_for_triggers(triggers: tuple[str, ...], catalog: Catalog) -> tuple[CatalogEntry, ...]:
