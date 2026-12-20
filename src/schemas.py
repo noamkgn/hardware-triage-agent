@@ -11,9 +11,7 @@ Category = Literal[
     "OTHER",
 ]
 
-# מגדיר איך פלט של מודל אמור להיראות
-#הקלט של הקלאס הבא הוא התשובה הגולמית מהמודל בג'ייסון,
-# והפלט שלו הוא אובייקט פייתון מאומת ונקי שאפשר לסמוך עליו בקוד
+
 class TriageResult(BaseModel):
     category: Category = Field(description="Primary hardware failure domain.")
     secondary_categories: list[Category] = Field(
@@ -38,7 +36,7 @@ class TriageResult(BaseModel):
         description="Specific measurements, logs, or checks needed to confirm the diagnosis."
     )
 
-    # ולידטור לשדה ההשערה: מוחק רווחים מיותרים וזורק שגיאה אם המודל החזיר טקסט ריק
+   
     @field_validator("root_cause_hypothesis")
     @classmethod
     def hypothesis_must_not_be_blank(cls, value: str) -> str:
@@ -47,8 +45,7 @@ class TriageResult(BaseModel):
             raise ValueError("root_cause_hypothesis cannot be empty.")
         return cleaned
 
-    # ולידטור לאזהרת הבטיחות: הופך מחרוזת ריקה ("") או רווחים בלבד ל-None אמיתי,
-    # כדי שממשק המשתמש לא יציג בטעות תיבת אזהרה ריקה
+    
     @field_validator("safety_warning")
     @classmethod
     def normalize_empty_safety_warning(cls, value: str | None) -> str | None:
@@ -57,8 +54,7 @@ class TriageResult(BaseModel):
         cleaned = value.strip()
         return cleaned if cleaned else None
 
-    # ולידטור לצעדים המומלצים: מנקה רווחים, מסנן שורות ריקות,
-    # ומוודא שנשאר לפחות צעד אחד אמיתי (עוקף את המגבלה ש-OpenAI לא תומך ב-minItems)
+    
     @field_validator("recommended_actions")
     @classmethod
     def must_have_at_least_one_action(cls, value: list[str]) -> list[str]:
@@ -67,15 +63,13 @@ class TriageResult(BaseModel):
             raise ValueError("recommended_actions must contain at least one non-empty step.")
         return cleaned
 
-    # ולידטור לנתונים החסרים: מנקה רווחים ומסנן פריטים ריקים מהרשימה
-    # (כאן מותר שהרשימה תישאר ריקה אם לא חסר שום מידע)
+    
     @field_validator("missing_info")
     @classmethod
     def clean_missing_info(cls, value: list[str]) -> list[str]:
         return [item.strip() for item in value if item.strip()]
 
-    # ולידטור ברמת האובייקט כולו (רץ אחרי שכל השדות נטענו):
-    # מסיר מ-secondary_categories כפילויות פנימיות ומוודא שהקטגוריה הראשית לא מופיעה גם כמשנית
+    
     @model_validator(mode="after") #after all other fields have ran and the object is created
     def sanitize_secondary_categories(self) -> "TriageResult":
         seen: list[Category] = []

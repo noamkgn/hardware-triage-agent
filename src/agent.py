@@ -8,7 +8,7 @@ from src.schemas import TriageResult
 client = OpenAI(api_key=OPENAI_API_KEY)
 
 
-@dataclass #זה כמו תווית שאחרי זה לא צריך לעשות def __init__ 
+@dataclass 
 class TriageResponse:
     result: TriageResult
     model: str

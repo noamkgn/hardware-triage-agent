@@ -2,9 +2,7 @@ import os
 
 import pytest
 
-# בבדיקות היחידה האלה אנחנו לא בודקים אם הסוכן יודע לאבחן תקלות חומרה שונות
-# בשביל זה נבנה בהמשך את שכבת האיוולס עם עשרות תקלות מגוונות ואמיתיות
-# כאן אנחנו בודקים רק את "הצנרת" של הקוד
+
 # src/config.py raises if OPENAI_API_KEY is missing, and src/agent.py builds an
 # OpenAI client at import time. A dummy key lets the offline tests import both
 # modules without a real .env. It must be set before any `src` import.
