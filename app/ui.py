@@ -49,12 +49,12 @@ st.set_page_config(page_title="Hardware Triage Agent", page_icon="🛠️", layo
 
 # --- cached resources (kept separate so the page works without an API key) ----------------------
 
-
+# Loads and caches the hardware catalog from JSON.
 @st.cache_resource
 def get_catalog() -> Catalog:
     return load_catalog(CATALOG_PATH)
 
-
+# Initializes and caches the OpenAI client and shared file cache.
 @st.cache_resource
 def get_openai_resources() -> tuple[object, OpenAIFileCache]:
     """The OpenAI client and the shared file cache. Only called when a key is configured."""
@@ -62,14 +62,14 @@ def get_openai_resources() -> tuple[object, OpenAIFileCache]:
 
     return OpenAI(api_key=os.environ["OPENAI_API_KEY"], max_retries=DEFAULT_MAX_RETRIES), OpenAIFileCache(repo_root=PROJECT_ROOT)
 
-
+# Checks whether a non-empty OpenAI API key is configured.
 def api_key_present() -> bool:
     return bool(os.getenv("OPENAI_API_KEY", "").strip())
 
 
 # --- session state -------------------------------------------------------------------------------
 
-
+# Resets session state to start a fresh case and clear errors.
 def new_case() -> None:
     st.session_state["case"] = start_case()
     st.session_state["error"] = None
@@ -83,7 +83,7 @@ case: CaseState = st.session_state["case"]
 
 # --- rendering ---------------------------------------------------------------------------------
 
-
+# Renders the sidebar with case status, safety SOPs, LLMOps metrics, and catalog.
 def render_sidebar(case: CaseState, catalog: Catalog) -> None:
     with st.sidebar:
         st.title("Hardware Triage")
@@ -123,7 +123,7 @@ def render_sidebar(case: CaseState, catalog: Catalog) -> None:
             for item in summary.safety_sops:
                 st.text(item.doc_id)
 
-
+# Displays triage results: severity, hypotheses, diagnostic steps, and missing info.
 def render_triage(view: TurnView) -> None:
     color = SEVERITY_COLORS.get(view.severity or "", "gray")
     st.markdown(f"Severity: :{color}[**{view.severity}**] | Category: **{view.category}** | Confidence: **{view.confidence}**")
@@ -150,7 +150,7 @@ def render_triage(view: TurnView) -> None:
         for item in view.missing_info:
             st.text(f"- {item}")
 
-
+# Displays an out-of-scope warning, redirect suggestion, and case status.
 def render_out_of_scope(view: TurnView) -> None:
     st.warning(f"Out of scope: {view.out_of_scope_domain}")
     st.text(view.reason or "")
@@ -161,7 +161,7 @@ def render_out_of_scope(view: TurnView) -> None:
     else:
         st.info("The case stays open: you can continue with a hardware question.")
 
-
+# Renders an expandable LLMOps and grounding debug panel for a turn.
 def render_inspector(record) -> None:
     ins = build_inspector_view(record)
     with st.expander("LLMOps & Grounding Inspector"):
@@ -181,7 +181,7 @@ def render_inspector(record) -> None:
         )
         st.write(f"Cost: {format_cost(ins.est_cost_usd)}")
 
-
+# Renders the full chat history, including safety warnings and turn inspectors.
 def render_history(case: CaseState) -> None:
     for record in case.turns:
         view = build_turn_view(case, record)
@@ -198,6 +198,8 @@ def render_history(case: CaseState) -> None:
 
 
 # --- page --------------------------------------------------------------------------------------
+
+# Main page execution flow: loads catalog, renders UI, handles chat input, and runs agent turns.
 
 try:
     catalog = get_catalog()
