@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "doc_id": "datasheet:lm75b",
+      "title": "LM75B Digital Temperature Sensor and Thermal Watchdog",
+      "manufacturer": "NXP Semiconductors",
+      "source_pdf": "data/datasheets/lm75b.pdf",
+      "source_sha256": "b0a93950c14a02d1849f7aa37d0a795be01bb44fb8f54af99925b06af39cdde3",
+      "page_count": 37,
+      "eligible": true,
+      "ineligible_reason": null,
+      "markdown_path": "data/ingested/lm75b.md",
+      "chunks_path": "data/ingested/lm75b.chunks.json",
+      "card_path": "data/ingested/lm75b.card.md",
+      "chunk_count": 102,
+      "table_chunk_count": 23,
+      "card_approx_tokens": 495,
+      "part_numbers": [
+        "LM75B"
+      ],
+      "aliases": [],
+      "variants": [],
+      "fallback_pages": [
+        3
+      ]
+    },
+    {
+      "doc_id": "datasheet:max485",
+      "title": "MAX481 / MAX483 / MAX485 / MAX487-MAX491 / MAX1487 RS-485/RS-422 Transceivers",
+      "manufacturer": "Maxim Integrated / Analog Devices",
+      "source_pdf": "data/datasheets/max485.pdf",
+      "source_sha256": "b7888c0d45b0dc581a11cbc10cc53e2e2563271d5a01baed74dbae2845065d05",
+      "page_count": 17,
+      "eligible": true,
+      "ineligible_reason": null,
+      "markdown_path": "data/ingested/max485.md",
+      "chunks_path": "data/ingested/max485.chunks.json",
+      "card_path": "data/ingested/max485.card.md",
+      "chunk_count": 49,
+      "table_chunk_count": 12,
+      "card_approx_tokens": 488,
+      "part_numbers": [
+        "MAX485",
+        "MAX481",
+        "MAX483",
+        "MAX487",
+        "MAX488",
+        "MAX489",
+        "MAX490",
+        "MAX491",
+        "MAX1487"
+      ],
+      "aliases": [],
+      "variants": [
+        "MAX485CPA",
+        "MAX485CSA",
+        "MAX485CUA",
+        "MAX485EPA",
+        "MAX485ESA",
+        "MAX485MJA"
+      ],
+      "fallback_pages": []
+    },
+    {
+      "doc_id": "datasheet:max809",
+      "title": "MAX809 / MAX810 / NCV809 3-Pin Microprocessor Reset Monitors",
+      "manufacturer": "onsemi",
+      "source_pdf": "data/datasheets/max809.pdf",
+      "source_sha256": "a6927b18846168ac6ee16309cd84f1d8cf9bdcf631b076b92e2fa25ff60598cf",
+      "page_count": 17,
+      "eligible": true,
+      "ineligible_reason": null,
+      "markdown_path": "data/ingested/max809.md",
+      "chunks_path": "data/ingested/max809.chunks.json",
+      "card_path": "data/ingested/max809.card.md",
+      "chunk_count": 40,
+      "table_chunk_count": 10,
+      "card_approx_tokens": 388,
+      "part_numbers": [
+        "MAX809",
+        "MAX810",
+        "NCV809"
+      ],
+      "aliases": [],
+      "variants": [
+        "MAX809L",
+        "MAX809M",
+        "MAX809H",
+        "MAX809J",
+        "MAX809T",
+        "MAX809S",
+        "MAX809R",
+        "MAX810L",
+        "MAX810M",
+        "MAX810T",
+        "MAX810S",
+        "MAX810R",
+        "MAX809STRG",
+        "MAX809LTRG",
+        "MAX809MTRG",
+        "MAX809RTRG",
+        "MAX809TTRG",
+        "NCV809STRG"
+      ],
+      "fallback_pages": [
+        1,
+        9
+      ]
+    },
+    {
+      "doc_id": "datasheet:ncp1117",
+      "title": "NCP1117 / NCP1117I / NCV1117 1.0 A Low-Dropout Voltage Regulators",
+      "manufacturer": "onsemi",
+      "source_pdf": "data/datasheets/ncp1117.pdf",
+      "source_sha256": "7bf89a351de0615b2adbb67c10460c73fe9b2196864d749184ddd2d1c3b0d953",
+      "page_count": 20,
+      "eligible": true,
+      "ineligible_reason": null,
+      "markdown_path": "data/ingested/ncp1117.md",
+      "chunks_path": "data/ingested/ncp1117.chunks.json",
+      "card_path": "data/ingested/ncp1117.card.md",
+      "chunk_count": 50,
+      "table_chunk_count": 7,
+      "card_approx_tokens": 468,
+      "part_numbers": [
+        "NCP1117",
+        "NCP1117I",
+        "NCV1117"
+      ],
+      "aliases": [],
+      "variants": [
+        "NCP1117-ADJ",
+        "NCP1117-1.8",
+        "NCP1117-2.5",
+        "NCP1117-3.3",
+        "NCP1117-5.0",
+        "NCP1117-12",
+        "NCP1117STAT3G",
+        "NCP1117ST33T3G",
+        "NCP1117ST50T3G",
+        "NCP1117DTAG",
+        "NCP1117DT33G",
+        "NCP1117DT50G"
+      ],
+      "fallback_pages": [
+        3,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "doc_id": "datasheet:pca9548a",
+      "title": "PCA9548A Low-Voltage 8-Channel I2C-Bus Switch with Reset",
+      "manufacturer": "NXP Semiconductors",
+      "source_pdf": "data/datasheets/pca9548a.pdf",
+      "source_sha256": "a090b5ec78996babb32d283bbb2a7136ff789e450abd8394fff9f0bf53ddcc92",
+      "page_count": 30,
+      "eligible": true,
+      "ineligible_reason": null,
+      "markdown_path": "data/ingested/pca9548a.md",
+      "chunks_path": "data/ingested/pca9548a.chunks.json",
+      "card_path": "data/ingested/pca9548a.card.md",
+      "chunk_count": 68,
+      "table_chunk_count": 14,
+      "card_approx_tokens": 495,
+      "part_numbers": [
+        "PCA9548A"
+      ],
+      "aliases": [],
+      "variants": [
+        "PCA9548ABS",
+        "PCA9548AD",
+        "PCA9548APW"
+      ],
+      "fallback_pages": []
+    }
+  ]
+}

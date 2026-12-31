@@ -1,0 +1,57 @@
+# LM75B Digital Temperature Sensor and Thermal Watchdog
+- doc_id: datasheet:lm75b
+- manufacturer: NXP Semiconductors
+- part numbers: LM75B
+- pages: 37
+
+I2C digital temperature sensor and thermal watchdog.
+
+## Section Index
+- p.1: LM75B
+- p.1: 1. General description
+- p.1: 2. Features and benefits
+- p.2: Digital temperature sensor and thermal watchdog
+- p.2: 3. Applications
+- p.3: 3. Applications
+- p.4: 3. Applications
+- p.4: 5. Block diagram
+- p.4: 6. Pinning information
+- p.4: 6.1 Pinning
+- p.5: 6.2 Pin description
+- p.5: 7. Functional description
+- p.5: 7.1 General operation
+- p.6: Digital temperature sensor and thermal watchdog
+- p.7: 7.2 I2 C-bus serial interface
+- p.7: 7.2.1 Bus fault time-out
+- p.7: 7.3 Slave address
+- p.7: 7.4 Register list
+- p.8: 7.4 Register list
+- p.8: 7.4.1 Pointer register
+- p.8: 7.4.2 Configuration register
+- p.9: Digital temperature sensor and thermal watchdog
+- p.9: 7.4.3 Temperature register
+- p.10: Digital temperature sensor and thermal watchdog
+- p.10: 7.4.4 Overtemperature shutdown threshold (Tos) and hysteresis (Thyst) registers
+- p.10: Table 12. Thyst register
+- p.11: Table 12. Thyst register
+- p.11: 7.5 OS output and polarity
+- p.11: 7.6 OS comparator and interrupt modes
+- p.12: 7.7 OS fault queue
+- p.12: 7.8 Shutdown mode
+- p.12: 7.9 Power-up default and power-on reset
+- p.13: 7.10 Protocols for writing and reading the registers
+- p.14: Digital temperature sensor and thermal watchdog
+- p.15: Digital temperature sensor and thermal watchdog
+- p.16: 8. Application design-in information
+- p.16: 8.2 LM75A and LM75B comparison
+- p.16: Table 15. LM75A and LM75B comparison
+- p.17: Digital temperature sensor and thermal watchdog
+- p.17: 8.3 Temperature accuracy
+- p.17: Calculation example:
+- p.18: 8.4 Noise effect
+- p.19: 9. Limiting values
+- p.19: 10. Recommended operating conditions
+- p.20: 11. Static characteristics
+- p.21: Digital temperature sensor and thermal watchdog
+- p.22: 12. Dynamic characteristics
+- ...
