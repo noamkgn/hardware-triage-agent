@@ -82,6 +82,10 @@ class TurnRecord(BaseModel):
     cached_tokens: int | None  # prompt-cache hits reported by the triage call
     triage_latency_ms: float
     total_latency_ms: float
+    # Optional telemetry (default None keeps older records and tests valid).
+    router_input_tokens: int | None = None
+    router_output_tokens: int | None = None
+    reasoning_tokens: int | None = None
 
 
 def status_for(turns: list[TurnRecord], max_turns: int) -> CaseStatus:

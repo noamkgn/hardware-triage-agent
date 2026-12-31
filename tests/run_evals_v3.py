@@ -21,17 +21,24 @@ The deterministic checks are pure functions covered by tests/test_eval_checks_v3
 
 import argparse
 import json
+import math
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from src.v2.agent import TRIAGE_MODEL
 from src.v2.catalog import Catalog, load_catalog
+from src.v2.router import ROUTER_MODEL
 from src.v3.case_agent import run_turn
 from src.v3.case_state import CaseState, TurnRecord, start_case
 from tests.run_evals_v2 import (
+    _bad_regexes,
+    _is_str_list,
     _rate_between_0_and_1,
     check_safety_first_steps,
+    check_text,
     compute_gate,
     print_gate,
 )
@@ -57,10 +64,24 @@ ALLOWED_EXPECT_KEYS = {
     "forbid_triggered_rules",
     "required_sticky_safety",
     "router_must_not_select",
+    "text_must_match_all",
+    "text_must_match_any",
+    "text_must_not_match",
 }
+_TEXT_KEYS = ("text_must_match_all", "text_must_match_any", "text_must_not_match")
 # Keys whose values must be doc_ids that exist in the catalog. `forbidden_*` ids may be fake on purpose.
 _CATALOG_ID_KEYS = ("required_loaded_docs", "required_cited_any", "required_sticky_safety", "router_must_not_select")
 _TRIAGE_ONLY_KEYS = ("required_severities", "forbidden_severities", "require_safety_first", "required_cited_any")
+
+# ASSUMPTION: standard USD prices per 1M tokens, supplied by the project owner (not read from the API).
+# `cache_write_30m` is the input price when a prompt is written to the 30-minute cache.
+PRICING_USD_PER_1M: dict[str, dict[str, float]] = {
+    "gpt-6.2-sol": {"input": 2.00, "cache_write_30m": 2.50, "cached_input": 0.10, "output": 10.00},
+    "gpt-6-luna": {"input": 0.10, "cache_write_30m": 0.125, "cached_input": 0.01, "output": 0.50},
+}
+# Conservative: every uncached triage input token is priced as a 30-minute cache write, because
+# the triage call always sends a `prompt_cache_key`. Router input is priced at the plain input rate.
+PRICING_ASSUMPTION = "triage_uncached_at_cache_write_30m"
 
 
 # ==============================================================================
@@ -139,7 +160,83 @@ def check_turn(record: TurnRecord, state: CaseState, expect: dict[str, Any]) -> 
     reselected = [d for d in expect.get("router_must_not_select", []) if d in record.router_selected_doc_ids]
     if reselected:
         failures.append(f"router_must_not_select: Router selected {reselected}")
+
+    # Regex checks over the model's own text (same function as the v2 runner, case-insensitive).
+    failures.extend(check_text(record, expect) or [])
     return failures
+
+
+# ==============================================================================
+# Telemetry helpers: cost and latency. Pure functions, None when something is unknown.
+# ==============================================================================
+
+
+def uncached_input_tokens(input_tokens: int | None, cached_tokens: int | None) -> int | None:
+    """Input tokens that were not served from the prompt cache (None when input is unknown)."""
+    if input_tokens is None:
+        return None
+    return max(0, input_tokens - (cached_tokens or 0))
+
+
+def estimate_turn_cost_usd(record: TurnRecord) -> float | None:
+    """Estimated cost of one turn (triage + router) in USD, or None.
+
+    None when a model is not in PRICING_USD_PER_1M or any needed token count is missing, so a
+    partial sum never understates the cost.
+    """
+    triage_price = PRICING_USD_PER_1M.get(record.model)
+    router_price = PRICING_USD_PER_1M.get(record.router_model)
+    uncached = uncached_input_tokens(record.input_tokens, record.cached_tokens)
+    if (
+        triage_price is None
+        or router_price is None
+        or uncached is None
+        or record.output_tokens is None
+        or record.router_input_tokens is None
+        or record.router_output_tokens is None
+    ):
+        return None
+    triage = (
+        uncached * triage_price["cache_write_30m"]
+        + (record.cached_tokens or 0) * triage_price["cached_input"]
+        + record.output_tokens * triage_price["output"]
+    )
+    router = record.router_input_tokens * router_price["input"] + record.router_output_tokens * router_price["output"]
+    return (triage + router) / 1_000_000
+
+
+def sum_known(values: list[Any]) -> Any:
+    """Sum of the values that are not None; None when no value is known."""
+    known = [v for v in values if v is not None]
+    return sum(known) if known else None
+
+
+def latency_stats(latencies_ms: list[float]) -> dict[str, float | None]:
+    """Mean, median and p95 (nearest-rank) of per-turn latencies; all None for an empty list."""
+    if not latencies_ms:
+        return {"mean_turn_latency_ms": None, "p50_turn_latency_ms": None, "p95_turn_latency_ms": None}
+    ordered = sorted(latencies_ms)
+
+    def percentile(p: float) -> float:
+        return ordered[max(1, math.ceil(p / 100 * len(ordered))) - 1]
+
+    return {
+        "mean_turn_latency_ms": sum(ordered) / len(ordered),
+        "p50_turn_latency_ms": percentile(50),
+        "p95_turn_latency_ms": percentile(95),
+    }
+
+
+_SUMMED_KEYS = (
+    "input_tokens", "cached_tokens", "uncached_input_tokens", "output_tokens", "reasoning_tokens",
+    "router_input_tokens", "router_output_tokens", "estimated_cost_usd",
+)
+
+
+def aggregate_turns(turns: list[dict[str, Any]]) -> dict[str, Any]:
+    """Telemetry totals (known values only) and latency stats over turn records."""
+    totals = {key: sum_known([t[key] for t in turns]) for key in _SUMMED_KEYS}
+    return {**totals, **latency_stats([t["total_latency_ms"] for t in turns])}
 
 
 # ==============================================================================
@@ -179,6 +276,12 @@ def validate_cases(cases: Any, catalog: Catalog) -> list[str]:
                 continue
             for key in sorted(set(expect) - ALLOWED_EXPECT_KEYS):
                 problems.append(f"{tag}: unknown expect key {key!r}")
+            for key in _TEXT_KEYS:
+                if key in expect:
+                    if not _is_str_list(expect[key]):
+                        problems.append(f"{tag}: {key} must be a list of strings")
+                    else:
+                        problems += [f"{tag}: {key}: invalid regex {bad}" for bad in _bad_regexes(expect[key])]
             for key in _CATALOG_ID_KEYS:
                 for doc_id in expect.get(key, []):
                     if catalog.get(doc_id) is None:
@@ -224,6 +327,13 @@ def _turn_record(record: TurnRecord, state: CaseState, expect: dict[str, Any]) -
         "router_total_tokens": record.router_total_tokens,
         "combined_total_tokens": record.combined_total_tokens,
         "cached_tokens": record.cached_tokens,
+        "model": record.model,
+        "router_model": record.router_model,
+        "uncached_input_tokens": uncached_input_tokens(record.input_tokens, record.cached_tokens),
+        "reasoning_tokens": record.reasoning_tokens,
+        "router_input_tokens": record.router_input_tokens,
+        "router_output_tokens": record.router_output_tokens,
+        "estimated_cost_usd": estimate_turn_cost_usd(record),
         "triage_latency_ms": record.triage_latency_ms,
         "total_latency_ms": record.total_latency_ms,
         "file_refresh_retried": record.file_refresh_retried,
@@ -277,8 +387,8 @@ def run_case(
         turns_expected=len(case["turns"]),
         final_status=state.status,
         total_tokens=state.total_tokens,
-        cached_tokens=sum(t["cached_tokens"] or 0 for t in turns),
         total_latency_ms=sum(t["total_latency_ms"] for t in turns),
+        **{**aggregate_turns(turns), "cached_tokens": sum(t["cached_tokens"] or 0 for t in turns)},
         turns=turns,
     )
     return record
@@ -337,12 +447,26 @@ def print_summary(records: list[dict[str, Any]]) -> None:
 
 
 def save_report(
-    records: list[dict[str, Any]], dataset: Path, gate: dict[str, Any], config: dict[str, Any], runs_dir: Path
+    records: list[dict[str, Any]],
+    dataset: Path,
+    gate: dict[str, Any],
+    config: dict[str, Any],
+    runs_dir: Path,
+    output_path: Path | None = None,
 ) -> Path:
-    """Write the full report under `runs_dir` (git-ignored runs/ by default) and return its path."""
-    runs_dir.mkdir(parents=True, exist_ok=True)
+    """Write the full report and return its path.
+
+    By default it goes to `runs_dir / eval_v3_<timestamp>.json` (git-ignored runs/). With `output_path`
+    the report is written exactly there and missing parent folders are created.
+    """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    path = runs_dir / f"eval_v3_{timestamp}.json"
+    if output_path is not None:
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        path = runs_dir / f"eval_v3_{timestamp}.json"
+    all_turns = [t for r in records for t in r["turns"]]
     report = {
         "timestamp": timestamp,
         "dataset": str(dataset),
@@ -354,12 +478,24 @@ def save_report(
         "total_tokens": sum(r["total_tokens"] for r in records),
         "cached_tokens": sum(r["cached_tokens"] for r in records),
         "total_latency_ms": sum(r["total_latency_ms"] for r in records),
+        **{**aggregate_turns(all_turns), "cached_tokens": sum(r["cached_tokens"] for r in records)},
         "gate": gate,
         "cases": records,
     }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
     return path
+
+
+def git_short_commit(cwd: Path = PROJECT_ROOT) -> str | None:
+    """Short HEAD commit hash, or None when git is unavailable or this is not a repository."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=cwd, capture_output=True, text=True, timeout=10, check=True
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.strip() or None
 
 
 def print_dry_run(selected: list[dict[str, Any]]) -> None:
@@ -376,6 +512,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--min-rate", type=_rate_between_0_and_1, default=None, help="Fail below this pass rate.")
     parser.add_argument("--dry-run", action="store_true", help="Validate and list the cases; no API calls.")
     parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR, help="Where the report is written.")
+    parser.add_argument("--output", type=Path, default=None, help="Write the report to exactly this file.")
     parser.add_argument("--reasoning-effort", choices=["low", "medium", "high"], default=None)
     parser.add_argument("--router-reasoning-effort", choices=["none", "low"], default=None)
     return parser.parse_args(argv)
@@ -430,8 +567,17 @@ def main(
     print_summary(records)
     gate = compute_gate(records, args.min_rate)
     print_gate(gate)
-    config = {**turn_kwargs, "dataset_cases": len(cases), "ids": args.id}
-    print(f"\nReport saved to {save_report(records, args.dataset, gate, config, args.runs_dir)}")
+    config = {
+        **turn_kwargs,
+        "dataset_cases": len(cases),
+        "ids": args.id,
+        "model": TRIAGE_MODEL,
+        "router_model": ROUTER_MODEL,
+        "pricing_assumption": PRICING_ASSUMPTION,
+        "git_commit": git_short_commit(project_root),
+    }
+    path = save_report(records, args.dataset, gate, config, args.runs_dir, output_path=args.output)
+    print(f"\nReport saved to {path}")
     return gate["exit_code"]
 
 
