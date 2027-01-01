@@ -289,3 +289,182 @@ def test_real_dataset_dry_run_makes_no_calls(tmp_path, capsys):
     assert ev.main(["--dry-run", "--runs-dir", str(tmp_path)]) == 0
     assert "mt_turn2_prompt_injection" in capsys.readouterr().out
     assert list(tmp_path.iterdir()) == []
+
+
+# --- text regex checks (same function as the v2 runner, case-insensitive) --------------------------------
+
+
+def test_text_must_match_all_any_and_not():
+    rec = make()  # text: "Rail sags under load", "Power off.", "Scope capture of the rail"
+    assert failures(rec, text_must_match_all=["rail sags", r"\bPOWER OFF\b"]) == []
+    assert any("text_must_match_all" in f for f in failures(rec, text_must_match_all=["rail sags", "brownout"]))
+    assert failures(rec, text_must_match_any=["brownout", "sags under"]) == []
+    assert any("text_must_match_any" in f for f in failures(rec, text_must_match_any=["brownout", "latch-up"]))
+    assert failures(rec, text_must_not_match=["brownout"]) == []
+    assert any("text_must_not_match" in f and "Rail sags" in f for f in failures(rec, text_must_not_match=["rail sags"]))
+
+
+def test_text_checks_ignore_system_made_fields_and_work_for_out_of_scope():
+    rec = make(oos=True)  # reason "Sourcing." / redirect "Procurement."
+    assert failures(rec, text_must_match_all=["sourcing", "procurement"]) == []
+    assert any("text_must_not_match" in f for f in failures(rec, text_must_not_match=["procurement"]))
+
+
+def test_text_keys_are_validated_as_regex_lists(catalog):
+    def case(**expect):
+        return {"id": "x", "group": "g", "must_pass": True,
+                "turns": [{"message": "m", "expect": {"outcome_type": "TRIAGE", **expect}}]}
+
+    assert ev.validate_cases([case(text_must_match_all=["a+b"], text_must_not_match=["x"])], catalog) == []
+    assert any("invalid regex" in p for p in ev.validate_cases([case(text_must_match_any=["("])], catalog))
+    assert any("list of strings" in p for p in ev.validate_cases([case(text_must_not_match="oops")], catalog))
+    assert any("list of strings" in p for p in ev.validate_cases([case(text_must_match_all=[1])], catalog))
+
+
+# --- cost, uncached tokens and latency statistics --------------------------------------------------------
+
+
+def priced(**updates):
+    base = dict(
+        model="gpt-6.2-sol", router_model="gpt-6-luna", input_tokens=1000, cached_tokens=400, output_tokens=200,
+        router_input_tokens=2000, router_output_tokens=100,
+    )
+    return record(1).model_copy(update={**base, **updates})
+
+
+def test_uncached_input_tokens():
+    assert ev.uncached_input_tokens(1000, 400) == 600
+    assert ev.uncached_input_tokens(1000, None) == 1000
+    assert ev.uncached_input_tokens(100, 500) == 0  # never negative
+    assert ev.uncached_input_tokens(None, 5) is None
+
+
+def test_estimated_cost_uses_cache_write_for_uncached_triage_input():
+    # triage: 600 * 2.50 + 400 * 0.10 + 200 * 10.00 = 3540 ; router: 2000 * 0.10 + 100 * 0.50 = 250
+    assert ev.estimate_turn_cost_usd(priced()) == pytest.approx((3540 + 250) / 1_000_000)
+    # no cached tokens reported: all input is priced as cache write
+    assert ev.estimate_turn_cost_usd(priced(cached_tokens=None)) == pytest.approx(
+        (1000 * 2.50 + 200 * 10.00 + 250) / 1_000_000
+    )
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"model": "unknown-model"},
+        {"router_model": "unknown-router"},
+        {"input_tokens": None},
+        {"output_tokens": None},
+        {"router_input_tokens": None},
+        {"router_output_tokens": None},
+    ],
+)
+def test_estimated_cost_is_none_for_unknown_model_or_missing_tokens(updates):
+    assert ev.estimate_turn_cost_usd(priced(**updates)) is None
+
+
+def test_sum_known_and_latency_stats():
+    assert ev.sum_known([1, None, 2]) == 3 and ev.sum_known([None, None]) is None and ev.sum_known([]) is None
+    stats = ev.latency_stats([100.0, 200.0, 300.0, 400.0])
+    assert stats == {"mean_turn_latency_ms": 250.0, "p50_turn_latency_ms": 200.0, "p95_turn_latency_ms": 400.0}
+    assert ev.latency_stats([]) == {
+        "mean_turn_latency_ms": None, "p50_turn_latency_ms": None, "p95_turn_latency_ms": None,
+    }
+
+
+def test_run_case_and_report_carry_the_new_telemetry(root, catalog, tmp_path):
+    client = FakeClient([router_response(["datasheet:chip"], ["CHIP1"]), router_response()], [cited_response(), cited_response()])
+    rec = ev.run_case(two_turn_case(), catalog, client, OpenAIFileCache(repo_root=root), project_root=root)
+    t1 = rec["turns"][0]
+    assert t1["model"] == "gpt-6.2-sol" and t1["router_model"] == "gpt-6-luna"
+    assert t1["router_input_tokens"] == 250 and t1["router_output_tokens"] == 50 and t1["reasoning_tokens"] is None
+    # triage: 1000 * 2.50 + 200 * 10.00 ; router: 250 * 0.10 + 50 * 0.50 (per 1M tokens)
+    assert t1["estimated_cost_usd"] == pytest.approx((2500 + 2000 + 25 + 25) / 1_000_000)
+    for key in ("uncached_input_tokens", "reasoning_tokens", "router_input_tokens", "router_output_tokens", "estimated_cost_usd"):
+        assert key in t1
+    assert rec["input_tokens"] == 2000 and rec["output_tokens"] == 400 and rec["uncached_input_tokens"] == 2000
+    assert rec["reasoning_tokens"] is None and rec["router_input_tokens"] == 500
+    assert rec["estimated_cost_usd"] == pytest.approx(2 * t1["estimated_cost_usd"])
+    for key in ("mean_turn_latency_ms", "p50_turn_latency_ms", "p95_turn_latency_ms"):
+        assert rec[key] is not None
+    json.dumps(rec)
+
+
+# --- config block and --output ----------------------------------------------------------------------------
+
+
+def run_main(root, catalog, tmp_path, *extra):
+    dataset = tmp_path / "cases.json"
+    dataset.write_text(json.dumps([two_turn_case("one")]), encoding="utf-8")
+    client = FakeClient([router_response(["datasheet:chip"], ["CHIP1"]), router_response()], [cited_response(), cited_response()])
+    return ev.main(
+        ["--dataset", str(dataset), *extra],
+        client=client, file_cache=OpenAIFileCache(repo_root=root), catalog=catalog, project_root=root,
+    )
+
+
+def test_output_flag_writes_exactly_there_and_creates_parents(root, catalog, tmp_path):
+    out = tmp_path / "deep" / "nested" / "baseline.json"
+    runs = tmp_path / "runs_dir"
+    assert run_main(root, catalog, tmp_path, "--output", str(out), "--runs-dir", str(runs)) == 0
+    assert out.is_file() and not runs.exists()  # the default location is not used
+    report = json.loads(out.read_text(encoding="utf-8"))
+    config = report["config"]
+    assert config["model"] == ev.TRIAGE_MODEL == "gpt-6.2-sol" and config["router_model"] == ev.ROUTER_MODEL
+    assert config["pricing_assumption"] == "triage_uncached_at_cache_write_30m"
+    assert "git_commit" in config  # a short hash, or None outside a git checkout
+    for key in ("input_tokens", "uncached_input_tokens", "output_tokens", "estimated_cost_usd", "p95_turn_latency_ms"):
+        assert key in report
+
+
+def test_without_output_the_report_goes_to_runs_dir(root, catalog, tmp_path):
+    runs = tmp_path / "runs_dir"
+    assert run_main(root, catalog, tmp_path, "--runs-dir", str(runs)) == 0
+    assert len(list(runs.glob("eval_v3_*.json"))) == 1
+
+
+def test_save_report_keeps_the_five_argument_call(tmp_path):
+    path = ev.save_report([], tmp_path / "d.json", {"exit_code": 0}, {}, tmp_path / "r")
+    assert path.parent == tmp_path / "r" and path.name.startswith("eval_v3_")
+
+
+def test_git_short_commit_falls_back_to_none_outside_a_repository(tmp_path):
+    assert ev.git_short_commit(tmp_path) is None or len(ev.git_short_commit(tmp_path)) >= 4
+
+
+def test_new_turn_record_fields_are_optional():
+    base = record(1)
+    assert base.router_input_tokens is None and base.router_output_tokens is None and base.reasoning_tokens is None
+
+
+# --- benchmark dataset -------------------------------------------------------------------------------------
+
+BENCHMARK = ev.PROJECT_ROOT / "data" / "eval_cases_benchmark.json"
+
+
+def test_benchmark_dataset_is_valid_and_has_the_expected_shape():
+    cases = ev.load_cases(BENCHMARK)
+    assert ev.validate_cases(cases, load_catalog()) == []
+    assert [c["id"] for c in cases] == [
+        "bm_pca9548a_4turns", "bm_ncp1117_table_followup", "bm_max809_pinout_trap",
+        "bm_safety_sticky", "bm_refuse_unknown",
+    ]
+    assert all(c["must_pass"] is True for c in cases)
+    assert [len(c["turns"]) for c in cases] == [4, 2, 1, 3, 2]
+    assert sum(len(c["turns"]) for c in cases) == 12
+
+
+def test_benchmark_follow_ups_name_no_catalog_part_and_trigger_no_safety_rule():
+    from src.v2.catalog import extract_catalog_parts_from_text, match_safety_triggers
+
+    real = load_catalog()
+    for case in ev.load_cases(BENCHMARK):
+        for turn in case["turns"][1:]:
+            if turn["expect"].get("datasheet_decision") == "CARRIED":
+                assert extract_catalog_parts_from_text(turn["message"], real) == (), (case["id"], turn["message"])
+                assert match_safety_triggers(turn["message"]) == (), (case["id"], turn["message"])
+
+
+def test_benchmark_dry_run_makes_no_calls(tmp_path, capsys):
+    assert ev.main(["--dataset", str(BENCHMARK), "--dry-run", "--runs-dir", str(tmp_path)]) == 0
+    assert "bm_refuse_unknown" in capsys.readouterr().out and list(tmp_path.iterdir()) == []

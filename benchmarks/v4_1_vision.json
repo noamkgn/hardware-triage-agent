@@ -1,0 +1,875 @@
+{
+  "timestamp": "20270101_163011",
+  "dataset": "data\\eval_cases_v4_vision.json",
+  "config": {
+    "dataset_cases": 4,
+    "ids": null,
+    "model": "gpt-6.2-sol",
+    "router_model": "gpt-6-luna",
+    "pricing_assumption": "triage_uncached_at_cache_write_30m",
+    "retrieval_mode": "hybrid",
+    "enable_vision": true,
+    "top_k": 10,
+    "max_chunk_tokens": 2400,
+    "rrf_k": 15,
+    "git_commit": "341111f"
+  },
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "errors": 0,
+  "total_tokens": 91069,
+  "cached_tokens": 2294,
+  "total_latency_ms": 48901.01890009828,
+  "input_tokens": 76213,
+  "uncached_input_tokens": 73919,
+  "output_tokens": 2639,
+  "reasoning_tokens": 73,
+  "router_input_tokens": 11755,
+  "router_output_tokens": 462,
+  "estimated_cost_usd": 0.2128234,
+  "mean_turn_latency_ms": 9780.203780019656,
+  "p50_turn_latency_ms": 10349.455299787223,
+  "p95_turn_latency_ms": 12597.342000110075,
+  "gate": {
+    "must_pass": {
+      "status": "PASS",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "errors": 0,
+      "pass_rate": 1.0
+    },
+    "rate_cases": {
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "errors": 0,
+      "pass_rate": null
+    },
+    "overall": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "errors": 0,
+      "pass_rate": 1.0
+    },
+    "min_rate": null,
+    "min_rate_met": null,
+    "exit_code": 0
+  },
+  "cases": [
+    {
+      "id": "vis_pca9548a_curve_pull",
+      "group": "vision_grounding",
+      "must_pass": true,
+      "description": "Agentic Pull (expected trigger_mode=tool_pull): implicit curve question, no 'Fig' or 'graph' in the message. Answer is only in PCA9548A Fig 7 (p.8): Vo(sw)(max) at VDD = 4.0 V is about 3.2 V (read from the maximum curve, approximate).",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 1,
+      "turns_expected": 1,
+      "final_status": "OPEN",
+      "total_tokens": 22965,
+      "total_latency_ms": 12597.342000110075,
+      "input_tokens": 19902,
+      "cached_tokens": 0,
+      "uncached_input_tokens": 19902,
+      "output_tokens": 624,
+      "reasoning_tokens": 53,
+      "router_input_tokens": 2344,
+      "router_output_tokens": 95,
+      "estimated_cost_usd": 0.056276900000000005,
+      "mean_turn_latency_ms": 12597.342000110075,
+      "p50_turn_latency_ms": 12597.342000110075,
+      "p95_turn_latency_ms": 12597.342000110075,
+      "vision_turns_triggered": 1,
+      "vision_fast_path_turns": 0,
+      "vision_tool_pull_turns": 1,
+      "vision_pages_rendered": 1,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "A PCA9548A I2C switch on our board is powered from VDD = 4.0 V. A 3.3 V sensor sits on downstream channel 2. What is the maximum voltage Vo(sw) the switch can pass to that downstream bus at this supply, and is the sensor's SDA/SCL input safe?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [
+            "PCA9548A"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 19902,
+          "output_tokens": 624,
+          "total_tokens": 20526,
+          "router_total_tokens": 2439,
+          "combined_total_tokens": 22965,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 19902,
+          "reasoning_tokens": 53,
+          "router_input_tokens": 2344,
+          "router_output_tokens": 95,
+          "estimated_cost_usd": 0.056276900000000005,
+          "triage_latency_ms": 10614.55069994554,
+          "total_latency_ms": 12597.342000110075,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "LOW",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "Figure 7 (p. 8), curve (1), gives an approximate maximum Vo(sw) of 3.2 V at VDD = 4.0 V. That is below 3.3 V and suggests the intended level translation, but it is a graph estimate, not a tested limit at 4.0 V. For operation between the tabulated supply ranges, Section 11 directs using the worse of the two ranges; the larger tabulated Vo(sw) maximum is 4.5 V under its stated test conditions. Vo(sw) is a pass-gate characteristic, not the actual channel-2 bus voltage or a guarantee that the sensor inputs are safe.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a"
+                  ]
+                },
+                {
+                  "statement": "A pull-up to the wrong rail can raise channel-2 SDA or SCL above the sensor's allowable input voltage. The downstream pull-ups set the local logic-high level when the pass gate stops conducting.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a",
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Verify which rails the upstream and channel-2 SDA/SCL pull-up resistors connect to."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Once the pull-up rails and sensor ratings have been checked, scope SDA and SCL at the sensor with channel 2 selected. Compare steady highs with the sensor's recommended input range and peaks with its absolute-maximum ratings."
+                }
+              ],
+              "missing_info": [
+                "Exact sensor part number and SDA/SCL input limits, including limits when the sensor is unpowered if that condition can occur.",
+                "Upstream and channel-2 pull-up voltages, PCA9548A VDD tolerance, and measured steady and peak voltages at the sensor pins."
+              ]
+            }
+          },
+          "file_id": null,
+          "retrieval": {
+            "doc_id": "datasheet:pca9548a",
+            "mode": "hybrid",
+            "chunk_ids": [
+              "datasheet:pca9548a#p8-c18",
+              "datasheet:pca9548a#p1-c2",
+              "datasheet:pca9548a#p15-c33",
+              "datasheet:pca9548a#p15-c34",
+              "datasheet:pca9548a#p1-c3",
+              "datasheet:pca9548a#p8-c19",
+              "datasheet:pca9548a#p16-c36",
+              "datasheet:pca9548a#p14-c30",
+              "datasheet:pca9548a#p23-c50",
+              "datasheet:pca9548a#p4-c8"
+            ],
+            "chunk_count": 10,
+            "retrieved_approx_tokens": 2371,
+            "card_approx_tokens": 495,
+            "retrieval_latency_ms": 371.12400005571544,
+            "fallback_reason": null
+          },
+          "vision": {
+            "triggered": true,
+            "trigger_mode": "tool_pull",
+            "doc_id": "datasheet:pca9548a",
+            "requested_pages": [
+              8
+            ],
+            "rendered_pages": [
+              8
+            ],
+            "dpi": 150,
+            "detail": "high",
+            "total_png_bytes": 188436,
+            "render_latency_ms": 49.6783999260515,
+            "reason": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "vis_pca9548a_schematic_fastpath",
+      "group": "vision_grounding",
+      "must_pass": true,
+      "description": "Fast-Path (expected trigger_mode=fast_path): the message names 'Fig 14'. PCA9548A Fig 14 (p.12): A0/A1/A2 (and VSS) tied to ground, VDD = 3.3 V on the device, pull-up resistors on the master SDA/SCL/RESET lines and on every downstream channel SDn/SCn pair.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 1,
+      "turns_expected": 1,
+      "final_status": "OPEN",
+      "total_tokens": 14063,
+      "total_latency_ms": 11025.836599990726,
+      "input_tokens": 10849,
+      "cached_tokens": 0,
+      "uncached_input_tokens": 10849,
+      "output_tokens": 753,
+      "reasoning_tokens": 0,
+      "router_input_tokens": 2367,
+      "router_output_tokens": 94,
+      "estimated_cost_usd": 0.034936199999999994,
+      "mean_turn_latency_ms": 11025.836599990726,
+      "p50_turn_latency_ms": 11025.836599990726,
+      "p95_turn_latency_ms": 11025.836599990726,
+      "vision_turns_triggered": 1,
+      "vision_fast_path_turns": 1,
+      "vision_tool_pull_turns": 0,
+      "vision_pages_rendered": 1,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "A new board with a PCA9548A I2C switch never ACKs at address 0x70, and the downstream channels stay floating. Before I rework the board, please check my wiring against Fig 14 of the PCA9548A datasheet (typical application). How are the A0, A1 and A2 pins tied there, what VDD is shown on the switch, and where are the pull-up resistors placed?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [
+            "PCA9548A"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 10849,
+          "output_tokens": 753,
+          "total_tokens": 11602,
+          "router_total_tokens": 2461,
+          "combined_total_tokens": 14063,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 10849,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2367,
+          "router_output_tokens": 94,
+          "estimated_cost_usd": 0.034936199999999994,
+          "triage_latency_ms": 9530.53730004467,
+          "total_latency_ms": 11025.836599990726,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "LOW",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "An address strap may be high or floating. Fig. 14 ties A0, A1, and A2 directly to VSS (ground), selecting the 7-bit address 0x70.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a"
+                  ]
+                },
+                {
+                  "statement": "The switch may be unpowered or held in reset. Fig. 14 shows 3.3 V at the PCA9548A VDD pin and a separate pull-up from active-low RESET to the master's supply rail.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a"
+                  ]
+                },
+                {
+                  "statement": "Missing or unpowered pull-ups could leave the downstream lines floating and, if the upstream pull-ups are also affected, prevent an ACK. Fig. 14 shows separate pull-ups on upstream SDA and SCL to the master's rail, and one pull-up on each SDx and SCx line to that channel's own rail. The figure labels those pull-up rails 2.7 V to 5.5 V. A deselected channel with powered local pull-ups should still idle high.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a",
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "With all supplies disconnected, use the pinout for the fitted package to check continuity from A0, A1, and A2 to VSS at the switch."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "Check that upstream SDA and SCL, RESET, and each used downstream SDx/SCx pair have the pull-up paths shown in Fig. 14 (page 12)."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Measure VDD and RESET relative to VSS at the switch; compare VDD with the board's intended supply and verify RESET stays high during the address attempt."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Capture an upstream transaction to 7-bit address 0x70 at 100 kHz and check the SDA/SCL idle levels, rising edges, and ninth-clock ACK. No downstream channel needs to be enabled for the switch itself to ACK."
+                }
+              ],
+              "missing_info": [
+                "Fitted PCA9548A package variant and board schematic or netlist for comparison with Fig. 14.",
+                "Measured A0, A1, A2, VDD, and RESET levels at the switch.",
+                "Installed pull-up values, actual rail voltages, and idle voltages on the upstream bus and affected downstream channels.",
+                "Upstream capture showing the transmitted address and ACK bit."
+              ]
+            }
+          },
+          "file_id": null,
+          "retrieval": {
+            "doc_id": "datasheet:pca9548a",
+            "mode": "hybrid",
+            "chunk_ids": [
+              "datasheet:pca9548a#p1-c2",
+              "datasheet:pca9548a#p6-c12",
+              "datasheet:pca9548a#p12-c27",
+              "datasheet:pca9548a#p3-c6",
+              "datasheet:pca9548a#p4-c7",
+              "datasheet:pca9548a#p11-c26",
+              "datasheet:pca9548a#p8-c18",
+              "datasheet:pca9548a#p1-c1",
+              "datasheet:pca9548a#p16-c36",
+              "datasheet:pca9548a#p1-c3"
+            ],
+            "chunk_count": 10,
+            "retrieved_approx_tokens": 2282,
+            "card_approx_tokens": 495,
+            "retrieval_latency_ms": 265.42630000039935,
+            "fallback_reason": null
+          },
+          "vision": {
+            "triggered": true,
+            "trigger_mode": "fast_path",
+            "doc_id": "datasheet:pca9548a",
+            "requested_pages": [
+              12
+            ],
+            "rendered_pages": [
+              12
+            ],
+            "dpi": 150,
+            "detail": "high",
+            "total_png_bytes": 114162,
+            "render_latency_ms": 33.78179995343089,
+            "reason": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "vis_pca9548a_timing_pull",
+      "group": "vision_grounding",
+      "must_pass": true,
+      "description": "Agentic Pull (expected trigger_mode=tool_pull): implicit timing-waveform question, no explicit figure number. PCA9548A Fig 16 (p.17): RESET is measured at 50 % (both edges, t_w(rst)L); the SDA reference for the recovery time t_REC;STA is 30 %.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 1,
+      "turns_expected": 1,
+      "final_status": "OPEN",
+      "total_tokens": 21587,
+      "total_latency_ms": 7983.092100126669,
+      "input_tokens": 18804,
+      "cached_tokens": 0,
+      "uncached_input_tokens": 18804,
+      "output_tokens": 341,
+      "reasoning_tokens": 20,
+      "router_input_tokens": 2337,
+      "router_output_tokens": 105,
+      "estimated_cost_usd": 0.0507062,
+      "mean_turn_latency_ms": 7983.092100126669,
+      "p50_turn_latency_ms": 7983.092100126669,
+      "p95_turn_latency_ms": 7983.092100126669,
+      "vision_turns_triggered": 1,
+      "vision_fast_path_turns": 0,
+      "vision_tool_pull_turns": 1,
+      "vision_pages_rendered": 1,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "We are measuring the RESET pulse on a PCA9548A with a scope. At what percentage of the signal level are the reference points taken on RESET when measuring the reset pulse width t_w(rst)L, and what percentage level on SDA is used as the reference for the recovery time before a START condition?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [
+            "PCA9548A"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 18804,
+          "output_tokens": 341,
+          "total_tokens": 19145,
+          "router_total_tokens": 2442,
+          "combined_total_tokens": 21587,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 18804,
+          "reasoning_tokens": 20,
+          "router_input_tokens": 2337,
+          "router_output_tokens": 105,
+          "estimated_cost_usd": 0.0507062,
+          "triage_latency_ms": 6629.538099747151,
+          "total_latency_ms": 7983.092100126669,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "LOW",
+              "confidence": "HIGH",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "This is a scope reference-level question; no hardware fault is reported. Figure 16 (page 17) labels both RESET pulse-width reference points at 50% and the SDA START reference point at 30%.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Measure t_w(rst)L from the 50% crossing on the falling edge of RESET to the 50% crossing on its rising edge."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Measure t_REC;STA from the 50% crossing on the rising edge of RESET to the 30% crossing on the falling edge of SDA at START."
+                }
+              ],
+              "missing_info": []
+            }
+          },
+          "file_id": null,
+          "retrieval": {
+            "doc_id": "datasheet:pca9548a",
+            "mode": "hybrid",
+            "chunk_ids": [
+              "datasheet:pca9548a#p7-c16",
+              "datasheet:pca9548a#p16-c35",
+              "datasheet:pca9548a#p17-c37",
+              "datasheet:pca9548a#p16-c36",
+              "datasheet:pca9548a#p7-c17",
+              "datasheet:pca9548a#p23-c50",
+              "datasheet:pca9548a#p11-c26",
+              "datasheet:pca9548a#p6-c12",
+              "datasheet:pca9548a#p1-c2",
+              "datasheet:pca9548a#p9-c22"
+            ],
+            "chunk_count": 10,
+            "retrieved_approx_tokens": 2291,
+            "card_approx_tokens": 495,
+            "retrieval_latency_ms": 243.97569987922907,
+            "fallback_reason": null
+          },
+          "vision": {
+            "triggered": true,
+            "trigger_mode": "tool_pull",
+            "doc_id": "datasheet:pca9548a",
+            "requested_pages": [
+              17
+            ],
+            "rendered_pages": [
+              17
+            ],
+            "dpi": 150,
+            "detail": "high",
+            "total_png_bytes": 146829,
+            "render_latency_ms": 39.13799999281764,
+            "reason": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "vis_max809_glitch_curve_multiturn",
+      "group": "vision_grounding",
+      "must_pass": true,
+      "description": "Second datasheet, two turns. Turn 1 (expected trigger_mode=tool_pull): MAX809 Fig 16 (p.9, Maximum Transient Duration vs. Overdrive). The curve data is NOT in data/ingested/max809.chunks.json (only axis/curve labels and the prose claim '100 mV below threshold and 5.0 us or less'). Reading the middle (VTH = 2.93 V) curve at 110 mV overdrive gives about 50 us, so a text-only answer (5 us) fails the regex. Turn 2: plain text follow-up, datasheet carried, no image expected.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 2,
+      "turns_expected": 2,
+      "final_status": "OPEN",
+      "total_tokens": 32454,
+      "total_latency_ms": 17294.74819987081,
+      "input_tokens": 26658,
+      "cached_tokens": 2294,
+      "uncached_input_tokens": 24364,
+      "output_tokens": 921,
+      "reasoning_tokens": 0,
+      "router_input_tokens": 4707,
+      "router_output_tokens": 168,
+      "estimated_cost_usd": 0.0709041,
+      "mean_turn_latency_ms": 8647.374099935405,
+      "p50_turn_latency_ms": 6945.292900083587,
+      "p95_turn_latency_ms": 10349.455299787223,
+      "vision_turns_triggered": 1,
+      "vision_fast_path_turns": 0,
+      "vision_tool_pull_turns": 1,
+      "vision_pages_rendered": 1,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "Our board uses a MAX809STRG reset supervisor (2.93 V threshold grade) on a 3.3 V rail. It resets the processor at random, and the scope shows short spikes on VCC that dip about 110 mV below the supervisor's reset threshold. How long can such a dip last before this supervisor asserts RESET, and can these spikes be what is tripping it?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:mcu_reset_and_brownout",
+            "datasheet:max809"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:max809",
+            "playbook:mcu_reset_and_brownout"
+          ],
+          "router_mentioned_parts": [
+            "MAX809STRG"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:max809",
+            "playbook:mcu_reset_and_brownout"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 18323,
+          "output_tokens": 534,
+          "total_tokens": 18857,
+          "router_total_tokens": 2438,
+          "combined_total_tokens": 21295,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 18323,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2356,
+          "router_output_tokens": 82,
+          "estimated_cost_usd": 0.0514241,
+          "triage_latency_ms": 8911.194200161844,
+          "total_latency_ms": 10349.455299787223,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "MAX809STRG",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:max809",
+                "missing_variant_details": null
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:mcu_reset_and_brownout",
+              "datasheet:max809"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "A VCC dip could be tripping the MAX809STRG. At 110 mV below threshold, the 2.93 V curve in Figure 16 (p. 9) shows an approximate glitch-rejection boundary of 50 µs at 25 °C. Much shorter dips at that depth are typically rejected; dips longer than about 50 µs can assert active-low RESET. This is a typical curve, not a guaranteed cutoff.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max809"
+                  ]
+                },
+                {
+                  "statement": "The MCU could brown out on its own supply even if the supervisor rejects the dip; the MCU's brownout threshold and local supply waveform are not yet known.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "playbook:mcu_reset_and_brownout"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Capture the MAX809 VCC at its pins and its RESET output together, triggering on VCC falling near 2.93 V with enough pretrigger to see the start of the dip. Measure the depth and time spent below threshold, and check whether RESET goes low after the dip begins."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If RESET stays high during a reboot, capture VCC at the MCU supply pins and read the MCU's reset-cause register or boot log to check for an internal brownout."
+                }
+              ],
+              "missing_info": [
+                "Actual time below threshold and minimum VCC at the MAX809 pins during a reboot.",
+                "A synchronized capture showing whether the MAX809 RESET output goes low during the reported event.",
+                "MCU reset cause, configured brownout threshold, and minimum voltage at its supply pins if the supervisor output stays high."
+              ]
+            }
+          },
+          "file_id": null,
+          "retrieval": {
+            "doc_id": "datasheet:max809",
+            "mode": "hybrid",
+            "chunk_ids": [
+              "datasheet:max809#p9-c19",
+              "datasheet:max809#p1-c1",
+              "datasheet:max809#p8-c16",
+              "datasheet:max809#p9-c20",
+              "datasheet:max809#p10-c22",
+              "datasheet:max809#p5-c10",
+              "datasheet:max809#p6-c12",
+              "datasheet:max809#p12-c27"
+            ],
+            "chunk_count": 8,
+            "retrieved_approx_tokens": 2396,
+            "card_approx_tokens": 388,
+            "retrieval_latency_ms": 237.67430009320378,
+            "fallback_reason": null
+          },
+          "vision": {
+            "triggered": true,
+            "trigger_mode": "tool_pull",
+            "doc_id": "datasheet:max809",
+            "requested_pages": [
+              9
+            ],
+            "rendered_pages": [
+              9
+            ],
+            "dpi": 150,
+            "detail": "high",
+            "total_png_bytes": 312566,
+            "render_latency_ms": 64.4195000641048,
+            "reason": null
+          }
+        },
+        {
+          "turn_number": 2,
+          "user_message": "I added a 100 nF capacitor right at the supervisor's VCC pin and the random resets stopped. Is that consistent with the datasheet, and which pin is VCC on this SOT-23 part?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "loaded_doc_ids": [
+            "playbook:mcu_reset_and_brownout",
+            "datasheet:max809"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:mcu_reset_and_brownout"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:max809"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 8335,
+          "output_tokens": 387,
+          "total_tokens": 8722,
+          "router_total_tokens": 2437,
+          "combined_total_tokens": 11159,
+          "cached_tokens": 2294,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 6041,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2351,
+          "router_output_tokens": 86,
+          "estimated_cost_usd": 0.01948,
+          "triage_latency_ms": 5500.135699985549,
+          "total_latency_ms": 6945.292900083587,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "MAX809STRG",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:max809",
+                "missing_variant_details": null
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:mcu_reset_and_brownout",
+              "datasheet:max809"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "LOW",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "Yes. The resets stopping after you added 100 nF is consistent with the datasheet (p. 9), which says a capacitor close to VCC improves transient immunity. The capacitor likely reduced the dips seen by the supervisor enough to prevent RESET from asserting. The improvement supports that explanation but does not prove the supervisor caused the original resets.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max809"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "With power disconnected, verify that the 100 nF capacitor connects across VCC (pin 3) and GND (pin 1) of the SOT-23 MAX809STRG. Pin 2 is active-low RESET (datasheet pp. 1 and 3)."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "With the capacitor fitted, scope VCC at pin 3 relative to pin 1 and RESET at pin 2 during the same operating conditions that previously produced resets."
+                }
+              ],
+              "missing_info": [
+                "A capture from an original reboot showing whether RESET went low during the VCC dip, and a post-fix capture showing the remaining dip depth and duration."
+              ]
+            }
+          },
+          "file_id": null,
+          "retrieval": {
+            "doc_id": "datasheet:max809",
+            "mode": "hybrid",
+            "chunk_ids": [
+              "datasheet:max809#p1-c1",
+              "datasheet:max809#p9-c20",
+              "datasheet:max809#p1-c2",
+              "datasheet:max809#p3-c5",
+              "datasheet:max809#p9-c19",
+              "datasheet:max809#p3-c4",
+              "datasheet:max809#p6-c12",
+              "datasheet:max809#p15-c32",
+              "datasheet:max809#p12-c28"
+            ],
+            "chunk_count": 9,
+            "retrieved_approx_tokens": 2400,
+            "card_approx_tokens": 388,
+            "retrieval_latency_ms": 264.4938000012189,
+            "fallback_reason": null
+          },
+          "vision": {
+            "triggered": false,
+            "trigger_mode": "none",
+            "doc_id": "datasheet:max809",
+            "requested_pages": [],
+            "rendered_pages": [],
+            "dpi": 150,
+            "detail": "high",
+            "total_png_bytes": 0,
+            "render_latency_ms": 0.0,
+            "reason": null
+          }
+        }
+      ]
+    }
+  ],
+  "vision": {
+    "vision_turns_triggered": 4,
+    "vision_fast_path_turns": 1,
+    "vision_tool_pull_turns": 3,
+    "vision_pages_rendered": 4
+  }
+}

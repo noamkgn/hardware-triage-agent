@@ -268,6 +268,9 @@ def run_turn(
         cached_tokens=getattr(details, "cached_tokens", None),
         triage_latency_ms=triage_latency_ms,
         total_latency_ms=(time.perf_counter() - run_start) * 1000,
+        router_input_tokens=router_result.input_tokens,
+        router_output_tokens=router_result.output_tokens,
+        reasoning_tokens=getattr(getattr(usage, "output_tokens_details", None), "reasoning_tokens", None),
     )
 
     turns = [*state.turns, record]

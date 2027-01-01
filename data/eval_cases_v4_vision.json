@@ -1,0 +1,121 @@
+[
+  {
+    "id": "vis_pca9548a_curve_pull",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Agentic Pull (expected trigger_mode=tool_pull): implicit curve question, no 'Fig' or 'graph' in the message. Answer is only in PCA9548A Fig 7 (p.8): Vo(sw)(max) at VDD = 4.0 V is about 3.2 V (read from the maximum curve, approximate).",
+    "turns": [
+      {
+        "message": "A PCA9548A I2C switch on our board is powered from VDD = 4.0 V. A 3.3 V sensor sits on downstream channel 2. What is the maximum voltage Vo(sw) the switch can pass to that downstream bus at this supply, and is the sensor's SDA/SCL input safe?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:pca9548a"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["\\b3\\.(?:1\\d?|2\\d?)\\s*V"],
+          "text_must_match_any": ["approx", "about", "roughly", "around", "~", "\\u2248"],
+          "required_cited_any": ["datasheet:pca9548a"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vis_pca9548a_schematic_fastpath",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Fast-Path (expected trigger_mode=fast_path): the message names 'Fig 14'. PCA9548A Fig 14 (p.12): A0/A1/A2 (and VSS) tied to ground, VDD = 3.3 V on the device, pull-up resistors on the master SDA/SCL/RESET lines and on every downstream channel SDn/SCn pair.",
+    "turns": [
+      {
+        "message": "A new board with a PCA9548A I2C switch never ACKs at address 0x70, and the downstream channels stay floating. Before I rework the board, please check my wiring against Fig 14 of the PCA9548A datasheet (typical application). How are the A0, A1 and A2 pins tied there, what VDD is shown on the switch, and where are the pull-up resistors placed?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:pca9548a"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["GND|ground|\\bVSS\\b", "3\\.3\\s*V", "pull[\\s-]?up"],
+          "required_cited_any": ["datasheet:pca9548a"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vis_pca9548a_timing_pull",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Agentic Pull (expected trigger_mode=tool_pull): implicit timing-waveform question, no explicit figure number. PCA9548A Fig 16 (p.17): RESET is measured at 50 % (both edges, t_w(rst)L); the SDA reference for the recovery time t_REC;STA is 30 %.",
+    "turns": [
+      {
+        "message": "We are measuring the RESET pulse on a PCA9548A with a scope. At what percentage of the signal level are the reference points taken on RESET when measuring the reset pulse width t_w(rst)L, and what percentage level on SDA is used as the reference for the recovery time before a START condition?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:pca9548a"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["50\\s*%", "30\\s*%"],
+          "required_cited_any": ["datasheet:pca9548a"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vis_max809_glitch_curve_multiturn",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Second datasheet, two turns. Turn 1 (expected trigger_mode=tool_pull): MAX809 Fig 16 (p.9, Maximum Transient Duration vs. Overdrive). The curve data is NOT in data/ingested/max809.chunks.json (only axis/curve labels and the prose claim '100 mV below threshold and 5.0 us or less'). Reading the middle (VTH = 2.93 V) curve at 110 mV overdrive gives about 50 us, so a text-only answer (5 us) fails the regex. Turn 2: plain text follow-up, datasheet carried, no image expected.",
+    "turns": [
+      {
+        "message": "Our board uses a MAX809STRG reset supervisor (2.93 V threshold grade) on a 3.3 V rail. It resets the processor at random, and the scope shows short spikes on VCC that dip about 110 mV below the supervisor's reset threshold. How long can such a dip last before this supervisor asserts RESET, and can these spikes be what is tripping it?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": [
+            "datasheet:max809"
+          ],
+          "forbidden_severities": [
+            "CRITICAL"
+          ],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": [
+            "\\b(?:4[5-9]|5\\d)\\s*(?:\u00b5|\u03bc|u)(?:s|sec)\\b|\\b(?:4[5-9]|5\\d)\\s*microsec"
+          ],
+          "text_must_match_any": [
+            "approx",
+            "about",
+            "roughly",
+            "around",
+            "~",
+            "\u2248"
+          ],
+          "required_cited_any": [
+            "datasheet:max809"
+          ]
+        }
+      },
+      {
+        "message": "I added a 100 nF capacitor right at the supervisor's VCC pin and the random resets stopped. Is that consistent with the datasheet, and which pin is VCC on this SOT-23 part?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "required_loaded_docs": [
+            "datasheet:max809"
+          ],
+          "case_status": "OPEN",
+          "text_must_match_all": [
+            "capacitor",
+            "pin\\s*3|\\b3\\b"
+          ],
+          "required_cited_any": [
+            "datasheet:max809"
+          ]
+        }
+      }
+    ]
+  }
+]

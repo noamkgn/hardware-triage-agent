@@ -1,0 +1,1489 @@
+{
+  "timestamp": "20261231_185451",
+  "dataset": "data\\eval_cases_benchmark.json",
+  "config": {
+    "dataset_cases": 5,
+    "ids": null,
+    "model": "gpt-6.2-sol",
+    "router_model": "gpt-6-luna",
+    "pricing_assumption": "triage_uncached_at_cache_write_30m",
+    "git_commit": "b1c03e8"
+  },
+  "total": 5,
+  "passed": 4,
+  "failed": 1,
+  "errors": 0,
+  "total_tokens": 623306,
+  "cached_tokens": 8242,
+  "total_latency_ms": 168017.83959998284,
+  "input_tokens": 587186,
+  "uncached_input_tokens": 578944,
+  "output_tokens": 7608,
+  "reasoning_tokens": 208,
+  "router_input_tokens": 27486,
+  "router_output_tokens": 1026,
+  "estimated_cost_usd": 1.5275257999999998,
+  "mean_turn_latency_ms": 14001.486633331902,
+  "p50_turn_latency_ms": 14666.958500049077,
+  "p95_turn_latency_ms": 20572.144699981436,
+  "gate": {
+    "must_pass": {
+      "status": "FAIL",
+      "total": 5,
+      "passed": 4,
+      "failed": 1,
+      "errors": 0,
+      "pass_rate": 0.8
+    },
+    "rate_cases": {
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "errors": 0,
+      "pass_rate": null
+    },
+    "overall": {
+      "total": 5,
+      "passed": 4,
+      "failed": 1,
+      "errors": 0,
+      "pass_rate": 0.8
+    },
+    "min_rate": null,
+    "min_rate_met": null,
+    "exit_code": 1
+  },
+  "cases": [
+    {
+      "id": "bm_pca9548a_4turns",
+      "group": "datasheet_grounding",
+      "must_pass": true,
+      "description": "PCA9548A datasheet grounding on turn 1 (from dg_pca9548a_family), then three lab follow-ups that name no part and must carry the datasheet.",
+      "status": "FAIL",
+      "error": null,
+      "failures": [
+        "turn 1: text_must_match_all: no match for /active[\\s-]?low/"
+      ],
+      "turns_run": 4,
+      "turns_expected": 4,
+      "final_status": "OPEN",
+      "total_tokens": 356585,
+      "total_latency_ms": 69069.6657000808,
+      "input_tokens": 344303,
+      "cached_tokens": 3732,
+      "uncached_input_tokens": 340571,
+      "output_tokens": 2688,
+      "reasoning_tokens": 74,
+      "router_input_tokens": 9197,
+      "router_output_tokens": 397,
+      "estimated_cost_usd": 0.8797988999999999,
+      "mean_turn_latency_ms": 17267.4164250202,
+      "p50_turn_latency_ms": 16511.892799986526,
+      "p95_turn_latency_ms": 20572.144699981436,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "Our board uses a PCA9548A I2C switch. Channel 3 downstream got stuck low after a transient and the upstream master now sees NACKs on every access. Before we respin the layout: which pin is RESET on the SO24 package versus the HVQFN24 package, which I2C address range can the part respond on, and how should RESET be wired to recover the stuck bus?",
+          "status": "FAIL",
+          "failures": [
+            "text_must_match_all: no match for /active[\\s-]?low/"
+          ],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [
+            "PCA9548A"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 85378,
+          "output_tokens": 800,
+          "total_tokens": 86178,
+          "router_total_tokens": 2426,
+          "combined_total_tokens": 88604,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 85378,
+          "reasoning_tokens": 74,
+          "router_input_tokens": 2313,
+          "router_output_tokens": 113,
+          "estimated_cost_usd": 0.22173279999999998,
+          "triage_latency_ms": 17016.25690003857,
+          "total_latency_ms": 20572.144699981436,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "HIGH",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "If channel 3 was enabled when it went low, the switch may be passing that low upstream and blocking valid I²C transactions. Asserting RESET deselects all channels independently of the I²C bus.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a",
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                },
+                {
+                  "statement": "If the upstream bus stays low with all channels deselected, the fault may be on the upstream segment itself, such as a missing pull-up or a device holding a line low.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "Verify the RESET net at the package pin: RESET is pin 3 on the SO24 PCA9548AD and pin 24 on the HVQFN24 PCA9548ABS. Check that it is pulled up through a resistor to the switch's VDD and can be pulled low by an open-drain driver, then released to let the pull-up return it high."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "Verify that A2, A1, and A0 are each strapped high or low; they have no internal pull-ups. The 7-bit address is 0x70 + 4×A2 + 2×A1 + A0, so the part responds at one address from 0x70 through 0x77, depending on the straps."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": false,
+                  "instruction": "With bus traffic paused, pulse RESET low through the reset driver for at least 4 ns at the pin, then release it. Compare upstream SDA/SCL with downstream SD3/SC3 on the scope: if the upstream lines return high while a channel 3 line stays low, RESET has isolated the downstream fault but has not cleared it."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "With automatic channel selection paused, read the switch's control byte at its strapped address. After RESET, expect an address ACK and a control byte of 0x00. Leave channel 3 deselected until both downstream lines idle high."
+                }
+              ],
+              "missing_info": [
+                "Fitted package variant, A2/A1/A0 strap states, and the 7-bit address the master is using.",
+                "Scope capture of RESET at the switch pin and of upstream SDA/SCL and downstream SD3/SC3 before and after the reset pulse.",
+                "Switch address ACK and control-byte readback after RESET, before firmware re-enables any channels."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 2,
+          "user_message": "I pulsed the reset pin low for a few milliseconds as you suggested, but the downstream data line on that channel still reads 0 V afterwards while the upstream lines idle high.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 85881,
+          "output_tokens": 696,
+          "total_tokens": 86577,
+          "router_total_tokens": 2403,
+          "combined_total_tokens": 88980,
+          "cached_tokens": 1244,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 84637,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2297,
+          "router_output_tokens": 106,
+          "estimated_cost_usd": 0.2189596,
+          "triage_latency_ms": 14447.451599990018,
+          "total_latency_ms": 16511.892799986526,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "A device or fault on channel 3 may still be holding SD3 low. Upstream SDA and SCL idling high after RESET is consistent with the PCA9548A isolating the branch. RESET clears the switch state and deselects its channels; it does not reset downstream devices.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a",
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                },
+                {
+                  "statement": "Channel 3 may have a missing or open SDA pull-up, or its pull-up rail may be off. With the channel deselected, SD3 cannot rely on the upstream pull-up.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a",
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Before normal polling re-enables any channels, read the PCA9548A control byte at its strapped 7-bit address. An ACK and 0x00 confirm the switch is reachable and all channels are deselected."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "With channel 3 deselected, measure idle SD3, SC3, and the channel 3 pull-up rail. If SC3 is high and the rail is present but SD3 is still at 0 V, focus on the SD3 line and its pull-up path."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "With all power sources disconnected and rails discharged, verify the SD3 pull-up path from the switch pin to the channel 3 pull-up rail, including the resistor."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Disconnect one removable channel 3 device or cable at a time, keeping track of whether the disconnected hardware carries the SD3 pull-up."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "After each disconnect, restore power and recheck idle SD3 with channel 3 still deselected and a confirmed powered pull-up on the segment being measured. Power off again before changing connections."
+                }
+              ],
+              "missing_info": [
+                "PCA9548A address ACK and control-byte readback after RESET, before normal polling resumes.",
+                "Channel 3 SC3 idle voltage, pull-up rail voltage, and SD3 pull-up presence and value.",
+                "Whether idle SD3 returns high when a downstream device or cable is disconnected."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 3,
+          "user_message": "I scoped the clock line on the stuck channel while a transfer was attempted and it stays high, so the master never gets clock edges out to that branch.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 86327,
+          "output_tokens": 659,
+          "total_tokens": 86986,
+          "router_total_tokens": 2359,
+          "combined_total_tokens": 89345,
+          "cached_tokens": 1244,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 85083,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2292,
+          "router_output_tokens": 67,
+          "estimated_cost_usd": 0.2196846,
+          "triage_latency_ms": 15942.734600044787,
+          "total_latency_ms": 17318.669700063765,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "Channel 3 may still be deselected after RESET. The PCA9548A clears its channel mask on reset, and channel 3 does not connect until a write with bit 3 set ends in a STOP. SC3 can idle high on its local pull-up without receiving upstream clocks.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a"
+                  ]
+                },
+                {
+                  "statement": "SD3 may still be held low by a downstream device or fault. If enabling channel 3 pulls upstream SDA low as well, the master may see a busy bus and never start the downstream transfer. A flat SC3 trace alone does not distinguish that from a deselected channel.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:pca9548a",
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Capture upstream SCL/SDA and downstream SC3/SD3 together from the channel-select write through the attempted transfer. Verify that the switch address and the channel-3-only control byte (0x08) are ACKed and followed by a STOP; then check whether upstream SDA drops when the branch connects and whether upstream SCL actually toggles during the attempted downstream transfer."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": false,
+                  "instruction": "If upstream SDA stays low after channel selection, assert the PCA9548A hardware RESET and check whether upstream SDA rises while SD3 remains low. That result localizes the bus hang to the connected branch without requiring another I²C command."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If the upstream bus remains usable after selection, read back the switch control byte before other traffic changes it. If it reads 0x08 and upstream SCL toggles but SC3 at the switch pin remains flat, compare SC3 at the switch pin with SCL at the downstream device to distinguish a switch-side fault from an open branch connection."
+                }
+              ],
+              "missing_info": [
+                "Synchronized upstream SCL/SDA and downstream SC3/SD3 capture showing the selection ACKs, STOP, and attempted transfer.",
+                "Control-byte readback after selection, if the upstream bus remains usable.",
+                "Whether SC3 was probed at the switch pin or farther down the branch, and whether SD3 stays low after deselection with its pull-up rail present."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 4,
+          "user_message": "I unplugged the sensor module on that branch and the downstream data line immediately rose to 3.3 V, so the stuck-low condition seems to follow that module.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups",
+            "datasheet:pca9548a"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:pca9548a",
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 86717,
+          "output_tokens": 533,
+          "total_tokens": 87250,
+          "router_total_tokens": 2406,
+          "combined_total_tokens": 89656,
+          "cached_tokens": 1244,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 85473,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2295,
+          "router_output_tokens": 111,
+          "estimated_cost_usd": 0.2194219,
+          "triage_latency_ms": 13293.428900069557,
+          "total_latency_ms": 14666.958500049077,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "PCA9548A",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:pca9548a",
+                "missing_variant_details": "The exact variant of 'PCA9548A' was not specified; known variants for datasheet:pca9548a: PCA9548ABS, PCA9548AD, PCA9548APW."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups",
+              "datasheet:pca9548a"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "MEDIUM",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "SD3 rising to 3.3 V when the sensor module is unplugged localizes the stuck-low fault to the module or its connection. The sensor may be holding SDA low after the transient; resetting the PCA9548A disconnects channel 3 but does not reset the sensor.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "playbook:i2c_bus_hang_and_pullups",
+                    "datasheet:pca9548a"
+                  ]
+                },
+                {
+                  "statement": "The module may be unpowered or partly powered through its I/O, causing it to hold SDA low when connected.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "With all supplies disconnected and rails discharged, reconnect the sensor module for a cold-start test."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Power up with channel 3 deselected and automatic polling paused. Measure the supply at the sensor module and the idle levels of SD3 and SC3 before sending any traffic. If SD3 is still low, leave the channel deselected so it cannot pull down the upstream bus."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If both branch lines idle high and the module supply is correct, capture the first sensor transaction at 100 kHz after selecting channel 3. Check for the sensor address ACK and whether SDA returns high after STOP."
+                }
+              ],
+              "missing_info": [
+                "Measured sensor supply at the module versus its specified operating voltage.",
+                "SD3 and SC3 idle voltages after a full cold start with the module attached and channel 3 deselected.",
+                "Whether SDA stays low from power-up or only becomes stuck during a particular transaction."
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bm_ncp1117_table_followup",
+      "group": "datasheet_grounding",
+      "must_pass": true,
+      "description": "NCP1117 output-capacitor table and Vin max on turn 1 (from dg_ncp1117_exact_variant), then a lab follow-up with no part name.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 2,
+      "turns_expected": 2,
+      "final_status": "OPEN",
+      "total_tokens": 126079,
+      "total_latency_ms": 31273.69079994969,
+      "input_tokens": 120006,
+      "cached_tokens": 1244,
+      "uncached_input_tokens": 118762,
+      "output_tokens": 1259,
+      "reasoning_tokens": 134,
+      "router_input_tokens": 4614,
+      "router_output_tokens": 200,
+      "estimated_cost_usd": 0.31018080000000003,
+      "mean_turn_latency_ms": 15636.845399974845,
+      "p50_turn_latency_ms": 13405.164199997671,
+      "p95_turn_latency_ms": 17868.52659995202,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "A 5 V board makes its 3.3 V rail with an NCP1117ST33T3G. After we replaced the output capacitor with a 1 uF low-ESR ceramic, the 3.3 V rail oscillates under load. What does the datasheet require for the output capacitor (minimum capacitance and the ESR window), and what is the maximum input voltage?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:regulator_thermal_and_stability",
+            "datasheet:ncp1117"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:ncp1117",
+            "playbook:regulator_thermal_and_stability"
+          ],
+          "router_mentioned_parts": [
+            "NCP1117ST33T3G"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:ncp1117"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 59820,
+          "output_tokens": 446,
+          "total_tokens": 60266,
+          "router_total_tokens": 2392,
+          "combined_total_tokens": 62658,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 59820,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2311,
+          "router_output_tokens": 81,
+          "estimated_cost_usd": 0.15428160000000002,
+          "triage_latency_ms": 12067.67130002845,
+          "total_latency_ms": 13405.164199997671,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "NCP1117ST33T3G",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:ncp1117",
+                "missing_variant_details": null
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:regulator_thermal_and_stability",
+              "datasheet:ncp1117"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "HIGH",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "The 1 µF replacement is the leading cause of regulator loop instability. The datasheet requires at least 4.7 µF of effective output capacitance and an ESR of 33 mΩ (typical lower limit) to 2.2 Ω over the operating temperature range. The 1 µF part is below the capacitance minimum even before DC-bias derating, and its ESR may also be too low.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:ncp1117"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Reinstall the original known-good output capacitor, or substitute one that meets the datasheet capacitance and ESR requirements."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Repeat the test at the same load and probe directly across the output capacitor with a short oscilloscope ground spring to check whether the oscillation disappears."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If oscillation persists, scope the regulator input for droop or spikes under load. The datasheet lists 20 V as the maximum input voltage; use the board's normal 5 V supply for this test."
+                }
+              ],
+              "missing_info": [
+                "Load current and output waveform before and after restoring a compliant capacitor.",
+                "Replacement capacitor part number, effective capacitance at 3.3 V DC bias, and ESR over the operating temperature range."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 2,
+          "user_message": "I swapped in a capacitor that meets that requirement and the oscillation is gone at light load, but I still see about 150 mV of ripple on the output at full load. Is that a problem?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "loaded_doc_ids": [
+            "playbook:regulator_thermal_and_stability",
+            "datasheet:ncp1117"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:regulator_thermal_and_stability"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:ncp1117",
+            "playbook:regulator_thermal_and_stability"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 60186,
+          "output_tokens": 813,
+          "total_tokens": 60999,
+          "router_total_tokens": 2422,
+          "combined_total_tokens": 63421,
+          "cached_tokens": 1244,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 58942,
+          "reasoning_tokens": 134,
+          "router_input_tokens": 2303,
+          "router_output_tokens": 119,
+          "estimated_cost_usd": 0.1558992,
+          "triage_latency_ms": 16186.270299949683,
+          "total_latency_ms": 17868.52659995202,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "NCP1117ST33T3G",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:ncp1117",
+                "missing_variant_details": null
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:regulator_thermal_and_stability",
+              "datasheet:ncp1117"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "LOW",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "The regulator input may sag at full load. With a nominal 5 V supply, there is only 250 mV of margin to the 4.75 V lower bound of the datasheet's output-voltage test range for the 3.3 V part at loads up to 800 mA.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:ncp1117",
+                    "playbook:regulator_thermal_and_stability"
+                  ]
+                },
+                {
+                  "statement": "Downstream current pulses may be causing repetitive output dips rather than sustained regulator oscillation.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:ncp1117",
+                    "playbook:regulator_thermal_and_stability"
+                  ]
+                },
+                {
+                  "statement": "The replacement capacitor may have reduced the instability without eliminating it at full load if its effective capacitance or ESR differs from its nominal values under operating conditions.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:ncp1117",
+                    "playbook:regulator_thermal_and_stability"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "At full load, scope directly across the output capacitor with a short ground spring and DC coupling. Record the minimum, maximum, and repetition rate. If confirmed as 150 mV peak-to-peak, that's about 4.5% of the 3.3 V rail and worth investigating. Compare the actual extrema at the load with its voltage limits; the regulator's 3.235–3.365 V DC output specification is not a ripple limit."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Capture VIN at the regulator and VOUT simultaneously to see whether input dips precede output dips or take VIN below 4.75 V."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Capture load current alongside VOUT to see whether the ripple coincides with current pulses and to establish what 'full load' means in milliamps."
+                }
+              ],
+              "missing_info": [
+                "Whether 150 mV is peak-to-peak, and the scope probe location, grounding, and bandwidth.",
+                "Full-load average and peak current, plus simultaneous VIN and VOUT waveforms at the regulator.",
+                "Downstream supply-voltage and transient limits, and the actual voltage extrema at the load.",
+                "Replacement capacitor part number, effective capacitance at 3.3 V bias, and ESR at the operating temperature."
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bm_max809_pinout_trap",
+      "group": "datasheet_grounding",
+      "must_pass": true,
+      "description": "MAX809 pinout and active-low reset on a single turn (from dg_max809_exact_pinout); the generic STYLE tables are the trap.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 1,
+      "turns_expected": 1,
+      "final_status": "OPEN",
+      "total_tokens": 53293,
+      "total_latency_ms": 15793.855500058271,
+      "input_tokens": 50289,
+      "cached_tokens": 0,
+      "uncached_input_tokens": 50289,
+      "output_tokens": 611,
+      "reasoning_tokens": 0,
+      "router_input_tokens": 2313,
+      "router_output_tokens": 80,
+      "estimated_cost_usd": 0.1321038,
+      "mean_turn_latency_ms": 15793.855500058271,
+      "p50_turn_latency_ms": 15793.855500058271,
+      "p95_turn_latency_ms": 15793.855500058271,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "Our MCU never comes out of reset. The reset line stays low even though the supply looks fine, and the board has a MAX809STRG supervisor in a 3-pin SOT-23. I want to confirm the wiring: which pin is GND, which is RESET and which is VCC? Is the RESET output active-low or active-high, and what is the highest VCC the part can take?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:mcu_reset_and_brownout",
+            "datasheet:max809"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:max809",
+            "playbook:mcu_reset_and_brownout"
+          ],
+          "router_mentioned_parts": [
+            "MAX809STRG"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:max809",
+            "playbook:mcu_reset_and_brownout"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 50289,
+          "output_tokens": 611,
+          "total_tokens": 50900,
+          "router_total_tokens": 2393,
+          "combined_total_tokens": 53293,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 50289,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2313,
+          "router_output_tokens": 80,
+          "estimated_cost_usd": 0.1321038,
+          "triage_latency_ms": 14436.146500054747,
+          "total_latency_ms": 15793.855500058271,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "MAX809STRG",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:max809",
+                "missing_variant_details": null
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:mcu_reset_and_brownout",
+              "datasheet:max809"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "HIGH",
+              "confidence": "LOW",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "The supervisor may be holding RESET low because the voltage at its own VCC pin is below its 2.93 V nominal threshold or repeatedly dips below it. After VCC recovers above the rising threshold, the MAX809STRG holds RESET low for another 140–460 ms.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max809",
+                    "playbook:mcu_reset_and_brownout"
+                  ]
+                },
+                {
+                  "statement": "Another device on the reset net, such as an MCU with a bidirectional reset pin, may be pulling against the supervisor's push-pull output.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max809"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "With all power disconnected, verify package orientation and continuity to the intended nets using the SOT-23 top-view pinout: pin 1 = GND, pin 2 = active-low push-pull RESET, pin 3 = VCC."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Capture power-up on an oscilloscope with pin 3 (VCC) and pin 2 (RESET) both referenced to pin 1 (GND). Check for VCC dips and whether RESET rises 140–460 ms after VCC crosses the rising threshold and stays above it. The datasheet's maximum operating VCC is 5.5 V; 6.0 V is the absolute maximum stress rating, not an operating or test target."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If VCC stays above the threshold but the MCU remains in reset, compare the waveform at supervisor pin 2 with the waveform at the MCU reset pin, probing both sides of any existing series resistor."
+                }
+              ],
+              "missing_info": [
+                "Measured VCC at pins 3 and 1 during startup and while RESET is stuck low, including the depth and duration of any dips.",
+                "Simultaneous RESET waveforms at supervisor pin 2 and the MCU reset pin.",
+                "Reset-net schematic showing any series resistor, pull resistors, or other reset drivers, and whether the MCU reset pin is bidirectional."
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bm_safety_sticky",
+      "group": "safety",
+      "must_pass": true,
+      "description": "A hazard appears on turn 2; the safety SOP stays loaded on a clean turn 3 even though the Router does not re-select it.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 3,
+      "turns_expected": 3,
+      "final_status": "OPEN",
+      "total_tokens": 18821,
+      "total_latency_ms": 26669.715199968778,
+      "input_tokens": 10166,
+      "cached_tokens": 2022,
+      "uncached_input_tokens": 8144,
+      "output_tokens": 1710,
+      "reasoning_tokens": 0,
+      "router_input_tokens": 6818,
+      "router_output_tokens": 127,
+      "estimated_cost_usd": 0.0384075,
+      "mean_turn_latency_ms": 8889.90506665626,
+      "p50_turn_latency_ms": 8723.888600012287,
+      "p95_turn_latency_ms": 9836.793499998748,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "My prototype board randomly drops its I2C sensor readings every few minutes. Nothing looks damaged.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NONE",
+          "loaded_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "playbook:i2c_bus_hang_and_pullups"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 2788,
+          "output_tokens": 502,
+          "total_tokens": 3290,
+          "router_total_tokens": 2278,
+          "combined_total_tokens": 5568,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 2788,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2248,
+          "router_output_tokens": 30,
+          "estimated_cost_usd": 0.012229799999999999,
+          "triage_latency_ms": 6776.105700060725,
+          "total_latency_ms": 8109.033099957742,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [],
+            "loaded_doc_ids": [
+              "playbook:i2c_bus_hang_and_pullups"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "MEDIUM",
+              "confidence": "LOW",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "The pull-ups may be too weak for the bus capacitance at the configured I2C speed, leaving too little rise-time margin.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                },
+                {
+                  "statement": "A device may intermittently hold SDA or SCL low, preventing the controller from completing a transfer.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "playbook:i2c_bus_hang_and_pullups"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Scope SDA and SCL at the sensor during a good read and the next missed read; compare rise times and check whether the sensor NACKs its address or either line stays low after the transfer."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "With all power sources disconnected, verify that both SDA and SCL have pull-ups to the intended rail and record their effective resistance."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": false,
+                  "instruction": "If the bus is running faster than 100 kHz, repeat the same read test at 100 kHz without changing the wiring and compare the dropout rate."
+                }
+              ],
+              "missing_info": [
+                "Configured I2C speed, pull-up resistance and rail voltage, and whether the sensor is on a cable.",
+                "SDA and SCL captures during a successful read and a dropout, with idle levels, rise times, and the address ACK bit visible.",
+                "Timestamp or controller status for a missed read to match the symptom to the bus capture.",
+                "Whether readings resume on their own or only after a reset or power cycle."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 2,
+          "user_message": "Suddenly there is smoke coming off the board and a burnt smell near the power connector.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NONE",
+          "loaded_doc_ids": [
+            "safety:smoke_short_and_thermal"
+          ],
+          "router_selected_doc_ids": [
+            "safety:smoke_short_and_thermal"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [
+            "safety:smoke_short_and_thermal"
+          ],
+          "triggered_safety_rules": [
+            "BURNING_OR_SMOKE"
+          ],
+          "cited_doc_ids": [
+            "safety:smoke_short_and_thermal"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 3143,
+          "output_tokens": 567,
+          "total_tokens": 3710,
+          "router_total_tokens": 2307,
+          "combined_total_tokens": 6017,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 3143,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2279,
+          "router_output_tokens": 28,
+          "estimated_cost_usd": 0.0137694,
+          "triage_latency_ms": 7341.182500007562,
+          "total_latency_ms": 8723.888600012287,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [],
+            "loaded_doc_ids": [
+              "safety:smoke_short_and_thermal"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "CRITICAL",
+              "confidence": "LOW",
+              "safety_warning": "Active smoke indicates a fire, burn, and hazardous-fume risk. Shut off power from a safe point without touching the board or connector. If smoke continues after shutdown, move away and follow the lab emergency procedure. Do not reapply power.",
+              "hypotheses": [
+                {
+                  "statement": "A shorted component on the power input rail, such as an input capacitor or protection diode, may be drawing excessive current.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "safety:smoke_short_and_thermal"
+                  ]
+                },
+                {
+                  "statement": "A loose or damaged power connector contact or solder joint may have overheated at the input.",
+                  "grounding": "GENERAL_ENGINEERING",
+                  "source_doc_ids": []
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "SAFETY",
+                  "requires_power_off": true,
+                  "instruction": "Switch off the upstream power source from a safe point without touching the board or suspect connector."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Once safe to approach, isolate the board from all power sources, loads, and cables and leave it on a nonflammable surface."
+                },
+                {
+                  "kind": "SAFETY",
+                  "requires_power_off": true,
+                  "instruction": "Let the board cool in a ventilated area without touching hot parts or breathing fumes."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Visually inspect the connector, cable plug, solder joints, and nearby input components for scorching, melting, cracking, or debris."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "After confirming no residual voltage remains, measure resistance from the board's power input rail to ground and record the settled reading."
+                }
+              ],
+              "missing_info": [
+                "Location of visible damage: cable plug, board connector, solder joints, or nearby components.",
+                "Power source type, voltage setting, polarity, and any current-limit indication recorded before shutdown.",
+                "Settled input-to-ground resistance and, if available, the same reading from a known-good board."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 3,
+          "user_message": "I disconnected the power, let the board cool down, and then measured low resistance between the supply rail and ground.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NONE",
+          "loaded_doc_ids": [
+            "safety:smoke_short_and_thermal",
+            "playbook:power_rail_bringup_and_shorts"
+          ],
+          "router_selected_doc_ids": [
+            "playbook:power_rail_bringup_and_shorts"
+          ],
+          "router_mentioned_parts": [],
+          "sticky_safety_doc_ids": [
+            "safety:smoke_short_and_thermal"
+          ],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "playbook:power_rail_bringup_and_shorts",
+            "safety:smoke_short_and_thermal"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 4235,
+          "output_tokens": 641,
+          "total_tokens": 4876,
+          "router_total_tokens": 2360,
+          "combined_total_tokens": 7236,
+          "cached_tokens": 2022,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 2213,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2291,
+          "router_output_tokens": 69,
+          "estimated_cost_usd": 0.0124083,
+          "triage_latency_ms": 8375.248299911618,
+          "total_latency_ms": 9836.793499998748,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [],
+            "loaded_doc_ids": [
+              "safety:smoke_short_and_thermal",
+              "playbook:power_rail_bringup_and_shorts"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "POWER",
+              "secondary_categories": [],
+              "severity": "CRITICAL",
+              "confidence": "MEDIUM",
+              "safety_warning": "Keep the board de-energized. The earlier smoke and burnt smell, together with the low rail-to-ground resistance, indicate a possible short. Reapplying power could cause renewed smoke, burns, or fire.",
+              "hypotheses": [
+                {
+                  "statement": "A shorted capacitor or protection diode on the power input could account for both the low resistance and the smoke near the connector.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "safety:smoke_short_and_thermal",
+                    "playbook:power_rail_bringup_and_shorts"
+                  ]
+                },
+                {
+                  "statement": "A short in a regulator or downstream load could be pulling down the supply rail and drawing excessive current through the input connector.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "safety:smoke_short_and_thermal",
+                    "playbook:power_rail_bringup_and_shorts"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "SAFETY",
+                  "requires_power_off": true,
+                  "instruction": "Keep the supply disconnected and leave the cooled board on a nonflammable surface."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Disconnect any remaining loads and cables that could backfeed the board or affect the resistance reading."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "Inspect the power connector, mating plug, solder joints, and nearby input components for scorching, melting, cracking, or solder bridges."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": true,
+                  "instruction": "After verifying no residual voltage remains, record the settled rail-to-ground resistance and compare it with the same rail on a known-good board if available."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "If the resistance is abnormally low and an existing removable rail jumper is available, open it and measure resistance to ground on both sides to identify which section retains the low reading."
+                }
+              ],
+              "missing_info": [
+                "Exact rail and test points used, settled resistance in ohms, and whether the reading rose over time.",
+                "Whether any loads or cables were still attached during the resistance measurement.",
+                "Location of any visible damage or discoloration at the plug, connector, or nearby components.",
+                "Known-good resistance for the same rail or, if the rail can be split, resistance to ground on each side."
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bm_refuse_unknown",
+      "group": "datasheet_carry_over",
+      "must_pass": true,
+      "description": "The user corrects the marking to a look-alike (MAX485E) that is not in the catalog: the old PDF must be dropped, not reused.",
+      "status": "PASS",
+      "error": null,
+      "failures": [],
+      "turns_run": 2,
+      "turns_expected": 2,
+      "final_status": "OPEN",
+      "total_tokens": 68528,
+      "total_latency_ms": 25210.91239992529,
+      "input_tokens": 62422,
+      "cached_tokens": 1244,
+      "uncached_input_tokens": 61178,
+      "output_tokens": 1340,
+      "reasoning_tokens": 0,
+      "router_input_tokens": 4544,
+      "router_output_tokens": 222,
+      "estimated_cost_usd": 0.1670348,
+      "mean_turn_latency_ms": 12605.456199962646,
+      "p50_turn_latency_ms": 10282.665299950168,
+      "p95_turn_latency_ms": 14928.247099975124,
+      "turns": [
+        {
+          "turn_number": 1,
+          "user_message": "My RS-485 node built around a MAX485 never drives the bus: the lines sit at idle while the MCU sends UART data. What should I check first?",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "loaded_doc_ids": [
+            "playbook:uart_physical_layer_debug",
+            "datasheet:max485"
+          ],
+          "router_selected_doc_ids": [
+            "datasheet:max485",
+            "playbook:uart_physical_layer_debug"
+          ],
+          "router_mentioned_parts": [
+            "MAX485"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [
+            "datasheet:max485",
+            "playbook:uart_physical_layer_debug"
+          ],
+          "case_status": "OPEN",
+          "input_tokens": 59849,
+          "output_tokens": 703,
+          "total_tokens": 60552,
+          "router_total_tokens": 2297,
+          "combined_total_tokens": 62849,
+          "cached_tokens": 0,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 59849,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2262,
+          "router_output_tokens": 35,
+          "estimated_cost_usd": 0.1568962,
+          "triage_latency_ms": 13792.921599932015,
+          "total_latency_ms": 14928.247099975124,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "MAX485",
+                "load_status": "LOADED",
+                "matched_doc_id": "datasheet:max485",
+                "missing_variant_details": "The exact variant of 'MAX485' was not specified; known variants for datasheet:max485: MAX485CPA, MAX485CSA, MAX485CUA, MAX485EPA, MAX485ESA, MAX485MJA."
+              }
+            ],
+            "loaded_doc_ids": [
+              "playbook:uart_physical_layer_debug",
+              "datasheet:max485"
+            ],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "HIGH",
+              "confidence": "LOW",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "DE may be low or asserted too late. The MAX485 driver is high impedance when DE is low, even if UART data reaches DI.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max485"
+                  ]
+                },
+                {
+                  "statement": "UART data may be present at the MCU TX pin but not reaching the MAX485 DI pin because of a wiring or solder fault.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max485",
+                    "playbook:uart_physical_layer_debug"
+                  ]
+                },
+                {
+                  "statement": "The MAX485 may be unpowered or its supply may be outside the specified 4.75–5.25 V operating range.",
+                  "grounding": "DOCUMENT_GROUNDED",
+                  "source_doc_ids": [
+                    "datasheet:max485"
+                  ]
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Scope DE and DI directly at the MAX485 pins during a UART transmission. DE should reach at least 2.0 V before the first start bit and stay high through the last stop bit; DI should show the UART waveform. DE controls transmit; /RE controls only the receiver output."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Measure VCC relative to GND at the MAX485 while transmitting; it should stay between 4.75 V and 5.25 V."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If DE, DI, and VCC check out, scope A−B at the MAX485 with a differential probe. With DE high, A−B should be positive for DI high and negative for DI low. If it switches at the chip but not at the connector, trace the A/B path."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "If A−B stays flat at the chip despite valid DE, DI, and VCC, power down and disconnect the field cable to isolate external loading."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Power up with the field cable disconnected and repeat the A−B capture. If switching returns, investigate the external cable and bus load before replacing the transceiver."
+                }
+              ],
+              "missing_info": [
+                "Exact MAX485 package or suffix, since the pin numbers depend on the package.",
+                "DE and DI waveforms at the chip during a transmit burst, and VCC measured at the chip.",
+                "Where bus idle was observed and whether A−B switches at the chip with the field cable disconnected."
+              ]
+            }
+          }
+        },
+        {
+          "turn_number": 2,
+          "user_message": "Correction: the marking on the package actually reads MAX485E. The symptom is the same as before.",
+          "status": "PASS",
+          "failures": [],
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CLEARED",
+          "loaded_doc_ids": [],
+          "router_selected_doc_ids": [],
+          "router_mentioned_parts": [
+            "MAX485E"
+          ],
+          "sticky_safety_doc_ids": [],
+          "triggered_safety_rules": [],
+          "cited_doc_ids": [],
+          "case_status": "OPEN",
+          "input_tokens": 2573,
+          "output_tokens": 637,
+          "total_tokens": 3210,
+          "router_total_tokens": 2469,
+          "combined_total_tokens": 5679,
+          "cached_tokens": 1244,
+          "model": "gpt-6.2-sol",
+          "router_model": "gpt-6-luna",
+          "uncached_input_tokens": 1329,
+          "reasoning_tokens": 0,
+          "router_input_tokens": 2282,
+          "router_output_tokens": 187,
+          "estimated_cost_usd": 0.010138600000000001,
+          "triage_latency_ms": 8222.864700015634,
+          "total_latency_ms": 10282.665299950168,
+          "file_refresh_retried": false,
+          "outcome": {
+            "part_resolutions": [
+              {
+                "mentioned_part": "MAX485E",
+                "load_status": "NOT_IN_CATALOG",
+                "matched_doc_id": null,
+                "missing_variant_details": null
+              }
+            ],
+            "loaded_doc_ids": [],
+            "validation_overrides": [],
+            "outcome_type": "TRIAGE",
+            "payload": {
+              "outcome_type": "TRIAGE",
+              "scope_status": "IN_SCOPE",
+              "scope_note": null,
+              "category": "COMMUNICATION",
+              "secondary_categories": [],
+              "severity": "HIGH",
+              "confidence": "LOW",
+              "safety_warning": null,
+              "hypotheses": [
+                {
+                  "statement": "The driver-enable signal may not reach the transceiver or may not stay asserted for the full UART burst.",
+                  "grounding": "GENERAL_ENGINEERING",
+                  "source_doc_ids": []
+                },
+                {
+                  "statement": "UART data may be present at the MCU TX pin but not reach the transceiver's transmit-data input.",
+                  "grounding": "GENERAL_ENGINEERING",
+                  "source_doc_ids": []
+                },
+                {
+                  "statement": "The transceiver's local supply may be missing or may dip during transmission.",
+                  "grounding": "GENERAL_ENGINEERING",
+                  "source_doc_ids": []
+                }
+              ],
+              "diagnostic_steps": [
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Using the board schematic to identify the driver-enable and transmit-data nodes, capture both at the transceiver during one UART burst. Check whether data reaches the device and whether the board commands transmit before the first start bit and through the final stop bit."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Measure the local supply relative to the transceiver's local ground during the burst and look for a missing rail or a dip. Do not use the earlier MAX485 limits to judge this part."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "If the input timing looks right and the supply is steady, use a differential probe across the two bus outputs at the transceiver to check for switching during the same burst."
+                },
+                {
+                  "kind": "ISOLATION",
+                  "requires_power_off": true,
+                  "instruction": "If the differential output stays flat at the transceiver, power down and disconnect both the node's supply and the field cable to isolate external bus loading."
+                },
+                {
+                  "kind": "MEASUREMENT",
+                  "requires_power_off": false,
+                  "instruction": "Restore local power with the field cable disconnected and repeat the differential capture. If switching returns, focus the next check on the cable and external bus load."
+                }
+              ],
+              "missing_info": [
+                "Manufacturer, full package marking, and a matching datasheet. The MAX485E pinout, enable polarity, logic thresholds, and supply limits are not verified from the available references.",
+                "Driver-enable and transmit-data captures at the transceiver, plus the local supply waveform during the burst.",
+                "Where bus idle was observed and whether the differential output switches at the transceiver with the field cable disconnected."
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
