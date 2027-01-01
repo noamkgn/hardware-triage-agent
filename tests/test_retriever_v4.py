@@ -1,7 +1,7 @@
 """Offline tests for src/v4/retriever.py and scripts/embed_datasheets.py.
 
 No API calls. The recall tests read the generated `data/ingested/*` files and the
-benchmark cases in `data/eval_cases_benchmark.json`, with BM25 only (top_k=6, max_tokens=2400).
+benchmark cases in `data/eval_cases_benchmark.json`, with BM25 only and the default retrieval settings (top_k=10, max_tokens=2400).
 """
 
 import json
@@ -14,6 +14,9 @@ import pytest
 from scripts import embed_datasheets
 from src.v4.ingestion import ChunkRecord, IngestedDocEntry, IngestionManifest, load_manifest
 from src.v4.retriever import (
+    DEFAULT_MAX_TOKENS,
+    DEFAULT_RRF_K,
+    DEFAULT_TOP_K,
     EmbeddingChunk,
     EmbeddingIndex,
     bm25_scores,
@@ -190,13 +193,21 @@ def test_hybrid_rrf_promotes_chunks_strong_in_both_signals(hybrid_project):
     assert c1.bm25_rank == 1 and c2.bm25_rank == 2  # chunk 1 wins lexically...
     assert c2.dense_rank == 1                        # ...chunk 2 wins densely
     assert result.chunks[0].chunk.chunk_id == chunks[1].chunk_id  # strong in both beats best in one
-    assert result.chunks[0].score == pytest.approx(1 / 62 + 1 / 61)
+    assert result.chunks[0].score == pytest.approx(1 / (DEFAULT_RRF_K + 2) + 1 / (DEFAULT_RRF_K + 1))
     # A chunk with BM25 score 0 gets no BM25 rank and no BM25 contribution.
     assert c3 is not None
     assert c3.bm25_rank is None and c3.dense_rank is not None
-    assert c3.score == pytest.approx(1 / (60 + c3.dense_rank))
+    assert c3.score == pytest.approx(1 / (DEFAULT_RRF_K + c3.dense_rank))
     assert c4 is None  # no lexical match and zero cosine: never returned
     assert [r.rank for r in result.chunks] == list(range(1, len(result.chunks) + 1))
+
+
+def test_retrieval_defaults_and_explicit_rrf_k(hybrid_project):
+    assert (DEFAULT_RRF_K, DEFAULT_TOP_K, DEFAULT_MAX_TOKENS) == (15, 10, 2400)
+    root, chunks = hybrid_project
+    write_index(root, chunks, VECTORS)
+    result = retrieve_chunks(mk_entry(), "alpha", root, embed_query=lambda q: QUERY_VECTOR, rrf_k=60)
+    assert result.chunks[0].score == pytest.approx(1 / 62 + 1 / 61)
 
 
 def test_fallback_when_embeddings_file_is_missing(hybrid_project):
@@ -304,17 +315,32 @@ def test_embed_cli_dry_run_is_offline(tmp_path: Path, monkeypatch, capsys):
     assert not list((tmp_path / "data" / "ingested").glob("*.embeddings.json"))
 
 
-def test_embed_cli_dry_run_on_real_ingested_data(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["embed", "--dry-run"])
+REAL_STEMS = ("lm75b", "max485", "max809", "ncp1117", "pca9548a")
+
+
+def _real_dry_run_lines(monkeypatch, capsys, *flags: str) -> dict[str, str]:
+    """Run the embed CLI dry run on the real ingested data; return the output line per datasheet."""
+    monkeypatch.setattr(sys, "argv", ["embed", "--dry-run", *flags])
     embed_datasheets.main()
-    out = capsys.readouterr().out
-    for stem in ("lm75b", "max485", "max809", "ncp1117", "pca9548a"):
-        assert f"datasheet:{stem}" in out and "would embed" in out
-    assert not list((PROJECT_ROOT / "data" / "ingested").glob("*.embeddings.json"))
+    lines = capsys.readouterr().out.splitlines()
+    return {stem: next(line for line in lines if line.startswith(f"datasheet:{stem} ")) for stem in REAL_STEMS}
+
+
+def test_embed_cli_dry_run_skips_up_to_date_real_embeddings(monkeypatch, capsys):
+    before = sorted((PROJECT_ROOT / "data" / "ingested").glob("*.embeddings.json"))
+    assert len(before) == 5  # committed, up to date
+    lines = _real_dry_run_lines(monkeypatch, capsys)
+    assert all("skipped" in line and "would embed" not in line for line in lines.values())
+    assert sorted((PROJECT_ROOT / "data" / "ingested").glob("*.embeddings.json")) == before
+
+
+def test_embed_cli_dry_run_force_would_embed_all_real_datasheets(monkeypatch, capsys):
+    lines = _real_dry_run_lines(monkeypatch, capsys, "--force")
+    assert all("would embed" in line and "skipped" not in line for line in lines.values())
 
 
 # --------------------------------------------------------------------------- #
-# Real-datasheet BM25 recall (top_k=6, max_tokens=2400, no API)
+# Real-datasheet BM25 recall (default top_k=10, max_tokens=2400, no API)
 # --------------------------------------------------------------------------- #
 
 MANIFEST = load_manifest(PROJECT_ROOT / "data" / "ingested" / "manifest.json")
@@ -322,9 +348,9 @@ CASES = {c["id"]: c for c in json.loads((PROJECT_ROOT / "data" / "eval_cases_ben
 
 
 def _retrieve(doc_id: str, query: str):
-    result = retrieve_chunks(MANIFEST.get(doc_id), query, PROJECT_ROOT, top_k=6, max_tokens=2400)
+    result = retrieve_chunks(MANIFEST.get(doc_id), query, PROJECT_ROOT)
     assert result.mode == "bm25_only" and result.chunks
-    assert len(result.chunks) <= 6 and result.total_approx_tokens <= 2400
+    assert len(result.chunks) <= DEFAULT_TOP_K and result.total_approx_tokens <= DEFAULT_MAX_TOKENS
     assert all(r.chunk.doc_id == doc_id for r in result.chunks)
     return "\n".join(r.chunk.text for r in result.chunks)
 
@@ -384,14 +410,8 @@ def test_recall_max809_turn1_pinout_and_polarity():
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Genuine lexical gap: the 6.0 V limit is in the 'ABSOLUTE MAXIMUM RATINGS' table, but the "
-        "question says 'highest VCC the part can take'. No shared terms, so BM25 cannot find it; "
-        "dense retrieval is expected to."
-    ),
-)
+# Was a strict xfail at top_k=6 (lexical gap: 'highest VCC' vs 'ABSOLUTE MAXIMUM RATINGS'); the wider
+# top_k=10 window now reaches the ratings table with BM25 alone.
 def test_recall_max809_turn1_max_vcc():
     text = _retrieve("datasheet:max809", _turn("bm_max809_pinout_trap", 0))
     assert re.search(r"−0\.3 to 6\.0", text)

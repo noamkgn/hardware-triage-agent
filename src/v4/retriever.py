@@ -26,7 +26,9 @@ DEFAULT_EMBEDDING_DIMENSIONS = 512
 
 BM25_K1 = 1.5
 BM25_B = 0.75
-RRF_K = 60
+DEFAULT_RRF_K = 15
+DEFAULT_TOP_K = 10
+DEFAULT_MAX_TOKENS = 2400
 SECTION_TITLE_WEIGHT = 2  # the section title's tokens are repeated this many times
 
 EmbedQuery = Callable[[str], Sequence[float]]
@@ -179,7 +181,7 @@ def rank_chunks(
     *,
     index: EmbeddingIndex | None = None,
     query_vector: Sequence[float] | None = None,
-    rrf_k: int = RRF_K,
+    rrf_k: int = DEFAULT_RRF_K,
 ) -> list[RetrievedChunk]:
     """Full ranking (no budget). Only chunks with at least one positive signal appear.
 
@@ -309,8 +311,9 @@ def retrieve_chunks(
     project_root: Path,
     *,
     embed_query: EmbedQuery | None = None,
-    top_k: int = 6,
-    max_tokens: int = 2400,
+    top_k: int = DEFAULT_TOP_K,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+    rrf_k: int = DEFAULT_RRF_K,
 ) -> RetrievalResult:
     """Retrieve the best chunks of one datasheet for `query`.
 
@@ -336,7 +339,7 @@ def retrieve_chunks(
             mode = "bm25_fallback"
             fallback_reason = f"{type(exc).__name__}: {exc}"
 
-    ranked = rank_chunks(chunks, query, index=index, query_vector=query_vector)
+    ranked = rank_chunks(chunks, query, index=index, query_vector=query_vector, rrf_k=rrf_k)
     selected = select_within_budget(ranked, top_k, max_tokens)
     return RetrievalResult(
         doc_id=entry.doc_id,
