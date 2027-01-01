@@ -54,11 +54,11 @@ from src.v3.case_state import (
     TurnRecord,
     status_for,
 )
-from src.v3.history import build_router_case_context, render_case_history
+from src.v3.history import build_router_case_context
 from src.v3.prompts import build_turn_state_text
 from src.v3.router_turn import route_turn
 from src.v4.ingestion import IngestedDocEntry, IngestionManifest, load_manifest
-from src.v4.prompts import build_v4_instructions, build_v4_turn_input
+from src.v4.prompts import build_v4_instructions, build_v4_turn_input, render_v4_history_messages
 from src.v4.retriever import (
     DEFAULT_MAX_TOKENS,
     DEFAULT_RRF_K,
@@ -303,7 +303,7 @@ def run_turn(
                 datasheet_entry=choice.entry,
                 datasheet_card=card_text,
                 excerpts=retrieval,
-                history=render_case_history(state.turns),
+                history_messages=render_v4_history_messages(state.turns),
                 playbook_docs=playbook_docs,
                 turn_state=turn_state,
                 user_message=user_message,
