@@ -14,11 +14,19 @@ It mirrors `tests/run_evals_v3.py` (same dataset format, checks, cost estimate a
 reuses its code. Differences: turns run through `src.v4.case_agent.run_turn` against the v4
 catalog overlay, no PDF is ever attached (`record.file_id` is always None; no check here or in v3
 depends on it), each case honours its own `max_turns` (default: v3's MAX_TURNS), and every turn
-reports its retrieval (`rag=hybrid/10c/1727t/120ms` or `rag=none`). `--bm25-only` disables query
-embeddings for an ablation run. Exit codes are the same as v3.
+reports its retrieval (`rag=hybrid/10c/1727t/120ms` or `rag=none`) and its vision metadata
+(`vision=fast_path/p8` or `vision=none`). `--bm25-only` disables query embeddings for an ablation
+run; `--no-vision` turns page images and the inspect_datasheet_pages tool off (text-only v4).
+Exit codes are the same as v3.
+
+Vision convention: `run_turn` always returns a `V4VisionMeta` (`reason` says why nothing was shown),
+so each turn record has `vision` = its dump, or None only when a custom `turn_fn` returns no vision.
+Counters (per case and in the report's top-level `vision` block): `vision_turns_triggered`,
+`vision_fast_path_turns`, `vision_tool_pull_turns`, `vision_pages_rendered`.
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -29,6 +37,7 @@ from src.v2.router import ROUTER_MODEL
 from src.v3.case_state import MAX_TURNS, CaseState, TurnRecord
 from src.v4.case_agent import V4RetrievalMeta, build_v4_catalog, run_turn, start_case_v4
 from src.v4.ingestion import IngestionManifest, load_manifest
+from src.v4.vision import V4VisionMeta
 from src.v4.retriever import DEFAULT_MAX_TOKENS, DEFAULT_RRF_K, DEFAULT_TOP_K
 from tests.run_evals_v2 import _rate_between_0_and_1, compute_gate, print_gate
 from tests.run_evals_v3 import (
@@ -58,13 +67,36 @@ def retrieval_summary(meta: V4RetrievalMeta | None) -> str:
     )
 
 
+def vision_summary(meta: V4VisionMeta | None) -> str:
+    """`fast_path/p8`, `tool_pull/p8+p12` or `none`."""
+    if meta is None or not meta.triggered:
+        return "none"
+    return f"{meta.trigger_mode}/" + "+".join(f"p{page}" for page in meta.rendered_pages)
+
+
+def vision_totals(turns: list[dict[str, Any]]) -> dict[str, int]:
+    """Vision counters over per-turn report entries."""
+    metas = [t["vision"] for t in turns if t.get("vision")]
+    return {
+        "vision_turns_triggered": sum(bool(m["triggered"]) for m in metas),
+        "vision_fast_path_turns": sum(m["trigger_mode"] == "fast_path" for m in metas),
+        "vision_tool_pull_turns": sum(m["trigger_mode"] == "tool_pull" for m in metas),
+        "vision_pages_rendered": sum(len(m["rendered_pages"]) for m in metas),
+    }
+
+
 def _turn_record(
-    record: TurnRecord, state: CaseState, expect: dict[str, Any], retrieval: V4RetrievalMeta | None
+    record: TurnRecord,
+    state: CaseState,
+    expect: dict[str, Any],
+    retrieval: V4RetrievalMeta | None,
+    vision: V4VisionMeta | None = None,
 ) -> dict[str, Any]:
-    """The v3 per-turn report entry plus the v4 retrieval metadata."""
+    """The v3 per-turn report entry plus the v4 retrieval and vision metadata."""
     entry = _v3_turn_record(record, state, expect)
     entry["file_id"] = record.file_id  # always None in v4; kept so reports stay comparable with v3
     entry["retrieval"] = retrieval.model_dump(mode="json") if retrieval else None
+    entry["vision"] = vision.model_dump(mode="json") if vision else None
     return entry
 
 
@@ -94,7 +126,9 @@ def run_case(
             error = f"turn {number}: {type(exc).__name__}: {exc}"
             break
         state = result.state
-        turns.append(_turn_record(result.record, state, turn["expect"], result.retrieval))
+        turns.append(
+            _turn_record(result.record, state, turn["expect"], result.retrieval, getattr(result, "vision", None))
+        )
 
     failures = [f"turn {t['turn_number']}: {m}" for t in turns for m in t["failures"]]
     status = "ERROR" if error else "FAIL" if failures else "PASS"
@@ -108,6 +142,7 @@ def run_case(
         total_tokens=state.total_tokens,
         total_latency_ms=sum(t["total_latency_ms"] for t in turns),
         **{**aggregate_turns(turns), "cached_tokens": sum(t["cached_tokens"] or 0 for t in turns)},
+        **vision_totals(turns),
         turns=turns,
     )
     return record
@@ -136,6 +171,7 @@ def run_suite(
                     f"loaded={t['loaded_doc_ids']} router={t['router_selected_doc_ids']} "
                     f"parts={t['router_mentioned_parts']} sticky={t['sticky_safety_doc_ids']} "
                     f"rag={retrieval_summary(meta)} "
+                    f"vision={vision_summary(V4VisionMeta.model_validate(t['vision']) if t['vision'] else None)} "
                     f"tokens={t['combined_total_tokens']} cached={t['cached_tokens']} "
                     f"{t['total_latency_ms']:.0f}ms [{t['status']}]"
                 )
@@ -156,7 +192,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--bm25-only", action="store_true", help="Ablation: retrieve with BM25 only (no query embeddings)."
     )
+    parser.add_argument(
+        "--no-vision", action="store_true", help="Ablation: no page images and no inspect_datasheet_pages tool."
+    )
     return parser.parse_args(argv)
+
+
+def _add_vision_totals(report_path: Path, records: list[dict[str, Any]]) -> None:
+    """Add a top-level `vision` block to the report that the frozen v3 `save_report` just wrote."""
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report["vision"] = vision_totals([t for r in records for t in r["turns"]])
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def main(
@@ -201,7 +247,8 @@ def main(
         turn_kwargs["reasoning_effort"] = args.reasoning_effort
     if args.router_reasoning_effort:
         turn_kwargs["router_reasoning_effort"] = args.router_reasoning_effort
-    run_kwargs = {**turn_kwargs, "manifest": manifest, "use_embeddings": not args.bm25_only}
+    run_kwargs = {**turn_kwargs, "manifest": manifest, "use_embeddings": not args.bm25_only,
+                  "enable_vision": not args.no_vision}
 
     records = run_suite(selected, base_catalog, client, turn_fn=turn_fn, project_root=project_root, turn_kwargs=run_kwargs)
     print_summary(records)
@@ -215,6 +262,7 @@ def main(
         "router_model": ROUTER_MODEL,
         "pricing_assumption": PRICING_ASSUMPTION,
         "retrieval_mode": "bm25_only" if args.bm25_only else "hybrid",
+        "enable_vision": not args.no_vision,
         "top_k": DEFAULT_TOP_K,
         "max_chunk_tokens": DEFAULT_MAX_TOKENS,
         "rrf_k": DEFAULT_RRF_K,
@@ -226,6 +274,7 @@ def main(
 
         output = args.runs_dir / f"eval_v4_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
     path = save_report(records, args.dataset, gate, config, args.runs_dir, output_path=output)
+    _add_vision_totals(path, records)
     print(f"\nReport saved to {path}")
     return gate["exit_code"]
 

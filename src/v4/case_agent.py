@@ -2,12 +2,23 @@
 
 Per turn: Router -> v2 `build_retrieval_plan` -> datasheet carry-over decision (all against the
 in-memory `build_v4_catalog` overlay) -> Component Card + retrieved excerpts of the active
-datasheet -> one Responses API call with a cache-friendly text-only input -> grounding check.
+datasheet -> one Responses API call with a cache-friendly input -> grounding check.
+
+Vision (Stage 4.2, `enable_vision=True`): when the active datasheet has figure pages, the visual index
+and the `inspect_datasheet_pages` tool are passed on EVERY such turn (so the cached prefix never flips).
+  * Fast-Path: the user names "Fig N" -> those pages are rendered into the user report, one API call,
+    `tool_choice="none"`.
+  * Agentic Pull: otherwise Round 1 runs with `tool_choice="auto"`; if the model calls the tool, the
+    pages are rendered into a `function_call_output` and Round 2 (`tool_choice="none"`) answers. At most
+    one pull per turn. Text-only turns still cost exactly one API call.
+`V4TurnResult.vision` is never None: it says what happened (`reason` explains every non-trigger, e.g.
+"disabled", "no_datasheet", "pdf_not_found", "no_visual_pages", "invalid_tool_call: ...").
 
 Like v3, `run_turn` never mutates the state it is given and repairs nothing silently: any
 exception leaves the caller's `CaseState` untouched and no turn is consumed.
 """
 
+import json
 import re
 import time
 from collections.abc import Callable, Sequence
@@ -67,8 +78,21 @@ from src.v4.retriever import (
     make_openai_embedder,
     retrieve_chunks,
 )
+from src.v4.vision import (
+    DEFAULT_VISION_DETAIL,
+    DEFAULT_VISION_DPI,
+    MAX_VISION_PAGES_PER_TURN,
+    DocumentVisualIndex,
+    RenderedPageImage,
+    V4VisionMeta,
+    build_visual_index,
+    render_pdf_pages,
+    resolve_pdf_path,
+    select_fast_path_pages,
+)
 
 __all__ = [
+    "INSPECT_DATASHEET_PAGES_TOOL",
     "MAX_TURNS_V4",
     "MAX_USER_MESSAGE_CHARS",
     "CaseClosedError",
@@ -76,6 +100,7 @@ __all__ = [
     "MessageTooLongError",
     "V4RetrievalMeta",
     "V4TurnResult",
+    "V4VisionMeta",
     "build_v4_catalog",
     "run_turn",
     "start_case_v4",
@@ -83,6 +108,30 @@ __all__ = [
 
 MAX_TURNS_V4 = 10
 DEFAULT_MANIFEST_RELATIVE_PATH = Path("data") / "ingested" / "manifest.json"
+
+# Bound to the active datasheet of the turn: the model can pass page numbers only, never a doc_id or path.
+INSPECT_DATASHEET_PAGES_TOOL: dict[str, Any] = {
+    "type": "function",
+    "name": "inspect_datasheet_pages",
+    "description": (
+        "Render 1 or 2 pages of the active datasheet as images so you can read a curve, schematic, "
+        "pinout drawing or timing diagram that is not stated in the text. Use the page numbers listed "
+        "in <datasheet_visual_index>."
+    ),
+    "strict": True,
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "pages": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "description": "1-indexed page numbers of the active datasheet (1 or 2 pages).",
+            }
+        },
+        "required": ["pages"],
+        "additionalProperties": False,
+    },
+}
 
 
 def start_case_v4(case_id: str | None = None, max_turns: int = MAX_TURNS_V4) -> CaseState:
@@ -117,6 +166,7 @@ class V4TurnResult(BaseModel):
     state: CaseState
     record: TurnRecord
     retrieval: V4RetrievalMeta | None = None
+    vision: V4VisionMeta | None = None  # set by run_turn on every turn; None only for hand-built results
 
 
 # --------------------------------------------------------------------------- #
@@ -176,6 +226,51 @@ def build_v4_catalog(catalog: Catalog, manifest: IngestionManifest) -> Catalog:
     return Catalog(schema_version=catalog.schema_version, documents=tuple(documents))
 
 
+
+# --------------------------------------------------------------------------- #
+# Vision helpers
+# --------------------------------------------------------------------------- #
+
+
+def _text_item(text: str) -> dict[str, Any]:
+    return {"type": "input_text", "text": text}
+
+
+def _image_items(images: Sequence[RenderedPageImage]) -> list[dict[str, Any]]:
+    return [{"type": "input_image", "image_url": i.data_url, "detail": DEFAULT_VISION_DETAIL} for i in images]
+
+
+def _validate_pull(call: Any, page_count: int) -> tuple[list[int], None] | tuple[None, str]:
+    """(pages, None) for a valid `inspect_datasheet_pages` call, else (None, error message for the model)."""
+    valid_range = f"Valid page numbers are integers from 1 to {page_count}."
+    if getattr(call, "name", None) != INSPECT_DATASHEET_PAGES_TOOL["name"]:
+        return None, f"Unknown tool {getattr(call, 'name', None)!r}. Only inspect_datasheet_pages exists. {valid_range}"
+    try:
+        arguments = json.loads(call.arguments)
+    except (TypeError, ValueError):
+        return None, f"The tool arguments are not valid JSON. Expected {{\"pages\": [int, ...]}}. {valid_range}"
+    pages = arguments.get("pages") if isinstance(arguments, dict) else None
+    if not isinstance(pages, list) or not pages:
+        return None, f"'pages' must be a non-empty list of integers. {valid_range}"
+    if any(type(page) is not int or not 1 <= page <= page_count for page in pages):  # type() excludes bool
+        return None, f"Invalid page number in {pages!r}. {valid_range}"
+    return pages, None
+
+
+def _usage_totals(responses: Sequence[Any]) -> dict[str, int | None]:
+    """Token usage summed over the API calls of one turn (unknown values are skipped, never guessed)."""
+    usages = [getattr(r, "usage", None) for r in responses]
+    details = [getattr(u, "input_tokens_details", None) for u in usages]
+    out_details = [getattr(u, "output_tokens_details", None) for u in usages]
+    return {
+        "input_tokens": _sum_known(*(getattr(u, "input_tokens", None) for u in usages)),
+        "output_tokens": _sum_known(*(getattr(u, "output_tokens", None) for u in usages)),
+        "total_tokens": _sum_known(*(getattr(u, "total_tokens", None) for u in usages)),
+        "cached_tokens": _sum_known(*(getattr(d, "cached_tokens", None) for d in details)),
+        "reasoning_tokens": _sum_known(*(getattr(d, "reasoning_tokens", None) for d in out_details)),
+    }
+
+
 # --------------------------------------------------------------------------- #
 # One turn
 # --------------------------------------------------------------------------- #
@@ -200,6 +295,7 @@ def run_turn(
     router_reasoning_effort: RouterEffort = "low",
     timeout: float = DEFAULT_TIMEOUT_SEC,
     router_timeout: float = DEFAULT_ROUTER_TIMEOUT_SEC,
+    enable_vision: bool = True,
 ) -> V4TurnResult:
     """Run one turn. Raises CaseClosedError on a closed case, ValueError on bad arguments,
     CaseStateError on an inconsistent manifest, AgentError/AgentGroundingError/RouterError on bad
@@ -207,6 +303,10 @@ def run_turn(
 
     `use_embeddings=False` forces BM25-only retrieval (ablation) and ignores `embed_query`. With
     `use_embeddings=True` and no `embed_query`, the query is embedded with the OpenAI client.
+
+    `enable_vision=False` gives the text-only v4 flow (no tools, no images, no visual index). With vision
+    on, a missing PDF file falls back to text-only for that turn (`vision.reason == "pdf_not_found"`); an
+    ineligible document or an unsafe `source_pdf` path raises ValueError.
     """
     if state.status != "OPEN":
         raise CaseClosedError(state.status)
@@ -293,28 +393,127 @@ def run_turn(
         active_datasheet_doc_id=choice.entry.doc_id if choice.entry else None,
     )
 
+    # --- vision setup: visual index, tool and Fast-Path pages ---------------------------------
+    doc_id = choice.entry.doc_id if choice.entry else None
+    vision = V4VisionMeta(doc_id=doc_id, reason="disabled" if doc_id and not enable_vision else "no_datasheet")
+    visual_index: DocumentVisualIndex | None = None
+    pdf_path: Path | None = None
+    visual_index_text: str | None = None
+    fast_path_images: tuple[RenderedPageImage, ...] = ()
+    tools: list[dict[str, Any]] | None = None
+    if doc_id is not None and enable_vision:
+        try:
+            pdf_path = resolve_pdf_path(doc_id, manifest, project_root)
+            visual_index = build_visual_index(doc_id, pdf_path)
+        except FileNotFoundError:  # synthetic/offline setups without the PDF; ValueError still propagates
+            vision = V4VisionMeta(doc_id=doc_id, reason="pdf_not_found")
+        else:
+            vision = V4VisionMeta(doc_id=doc_id, reason="no_visual_pages")
+    if visual_index is not None and pdf_path is not None and visual_index.entries:
+        vision = V4VisionMeta(doc_id=doc_id)  # active; updated below if pages are shown
+        tools = [INSPECT_DATASHEET_PAGES_TOOL]  # passed on every turn with a visual index: stable prefix
+        visual_index_text = visual_index.format_for_prompt()
+        fast_path_pages = select_fast_path_pages(user_message, visual_index)
+        if fast_path_pages:
+            render_start = time.perf_counter()
+            fast_path_images = render_pdf_pages(
+                doc_id, pdf_path, fast_path_pages, dpi=DEFAULT_VISION_DPI, max_pages=MAX_VISION_PAGES_PER_TURN
+            )
+            vision = V4VisionMeta(
+                triggered=True, trigger_mode="fast_path", doc_id=doc_id,
+                requested_pages=fast_path_pages, rendered_pages=tuple(i.page for i in fast_path_images),
+                dpi=DEFAULT_VISION_DPI, detail=DEFAULT_VISION_DETAIL,
+                total_png_bytes=sum(i.png_bytes_len for i in fast_path_images),
+                render_latency_ms=(time.perf_counter() - render_start) * 1000,
+            )
+
+    request: dict[str, Any] = {
+        "model": model,
+        "instructions": build_v4_instructions(),
+        "input": build_v4_turn_input(
+            safety_docs=safety_docs,
+            datasheet_entry=choice.entry,
+            datasheet_card=card_text,
+            excerpts=retrieval,
+            history_messages=render_v4_history_messages(state.turns),
+            playbook_docs=playbook_docs,
+            turn_state=turn_state,
+            user_message=user_message,
+            visual_index_text=visual_index_text,
+            fast_path_images=fast_path_images,
+        ),
+        "text_format": ModelTriageOutput,
+        "reasoning": {"effort": reasoning_effort},
+        "prompt_cache_key": state.case_id,
+        "timeout": timeout,
+    }
+    if tools is not None:
+        request.update(
+            tools=tools, parallel_tool_calls=False, tool_choice="none" if fast_path_images else "auto"
+        )
+
+    # --- Round 1 ---------------------------------------------------------------------------------
     call_start = time.perf_counter()
     try:
-        response = client.responses.parse(
-            model=model,
-            instructions=build_v4_instructions(),
-            input=build_v4_turn_input(
-                safety_docs=safety_docs,
-                datasheet_entry=choice.entry,
-                datasheet_card=card_text,
-                excerpts=retrieval,
-                history_messages=render_v4_history_messages(state.turns),
-                playbook_docs=playbook_docs,
-                turn_state=turn_state,
-                user_message=user_message,
-            ),
-            text_format=ModelTriageOutput,
-            reasoning={"effort": reasoning_effort},
-            prompt_cache_key=state.case_id,
-            timeout=timeout,
-        )
+        response = client.responses.parse(**request)
     finally:
         triage_latency_ms = (time.perf_counter() - call_start) * 1000
+    responses = [response]
+
+    # A function_call is checked BEFORE output_parsed: a tool-calling round has no parsed output.
+    pulls = [item for item in (getattr(response, "output", None) or []) if getattr(item, "type", None) == "function_call"]
+    if pulls and tools is not None and not fast_path_images and visual_index is not None and pdf_path is not None:
+        pages, problem = _validate_pull(pulls[0], visual_index.page_count)
+        if pages is not None:
+            render_start = time.perf_counter()
+            pulled = render_pdf_pages(
+                doc_id, pdf_path, pages, dpi=DEFAULT_VISION_DPI, max_pages=MAX_VISION_PAGES_PER_TURN
+            )
+            vision = V4VisionMeta(
+                triggered=True, trigger_mode="tool_pull", doc_id=doc_id,
+                requested_pages=tuple(pages), rendered_pages=tuple(i.page for i in pulled),
+                dpi=DEFAULT_VISION_DPI, detail=DEFAULT_VISION_DETAIL,
+                total_png_bytes=sum(i.png_bytes_len for i in pulled),
+                render_latency_ms=(time.perf_counter() - render_start) * 1000,
+            )
+            shown = ", ".join(str(i.page) for i in pulled)
+            first_output = [
+                _text_item(f"Rendered page(s) {shown} of {doc_id}. Values read from curves are approximate."),
+                *_image_items(pulled),
+            ]
+        else:
+            vision = V4VisionMeta(doc_id=doc_id, reason=f"invalid_tool_call: {problem}")
+            first_output = [_text_item(f"inspect_datasheet_pages failed: {problem} No image is available.")]
+        outputs: list[dict[str, Any]] = [
+            {"type": "function_call_output", "call_id": pulls[0].call_id, "output": first_output}
+        ]
+        for extra in pulls[1:]:  # every call_id needs an output; only one pull per turn is served
+            outputs.append(
+                {
+                    "type": "function_call_output",
+                    "call_id": extra.call_id,
+                    "output": [_text_item("Only one inspect_datasheet_pages call per turn is served.")],
+                }
+            )
+
+        # --- Round 2: the answer, tools off --------------------------------------------------------
+        round_two_start = time.perf_counter()
+        try:
+            response = client.responses.parse(
+                model=model,
+                instructions=request["instructions"],
+                previous_response_id=responses[0].id,
+                input=outputs,
+                tools=tools,
+                tool_choice="none",
+                text_format=ModelTriageOutput,
+                reasoning={"effort": reasoning_effort},
+                prompt_cache_key=state.case_id,
+                timeout=timeout,
+            )
+        finally:
+            triage_latency_ms += (time.perf_counter() - round_two_start) * 1000
+        responses.append(response)
 
     parsed = getattr(response, "output_parsed", None)
     if parsed is None:
@@ -329,9 +528,8 @@ def run_turn(
     else:
         outcome = OutOfScopeResult(payload=payload, **envelope)
 
-    usage = getattr(response, "usage", None)
-    details = getattr(usage, "input_tokens_details", None)
-    total_tokens = getattr(usage, "total_tokens", None)
+    usage = _usage_totals(responses)
+    total_tokens = usage["total_tokens"]
     attachment = CatalogDatasheetRef(doc_id=choice.entry.doc_id) if choice.entry else None
     record = TurnRecord(
         turn_number=turn_number,
@@ -348,17 +546,17 @@ def run_turn(
         model=model,
         reasoning_effort=reasoning_effort,
         router_model=router_model,
-        input_tokens=getattr(usage, "input_tokens", None),
-        output_tokens=getattr(usage, "output_tokens", None),
+        input_tokens=usage["input_tokens"],
+        output_tokens=usage["output_tokens"],
         total_tokens=total_tokens,
         router_total_tokens=router_result.total_tokens,
         combined_total_tokens=_sum_known(router_result.total_tokens, total_tokens),
-        cached_tokens=getattr(details, "cached_tokens", None),
+        cached_tokens=usage["cached_tokens"],
         triage_latency_ms=triage_latency_ms,
         total_latency_ms=(time.perf_counter() - run_start) * 1000,
         router_input_tokens=router_result.input_tokens,
         router_output_tokens=router_result.output_tokens,
-        reasoning_tokens=getattr(getattr(usage, "output_tokens_details", None), "reasoning_tokens", None),
+        reasoning_tokens=usage["reasoning_tokens"],
     )
 
     turns = [*state.turns, record]
@@ -372,4 +570,4 @@ def run_turn(
         sticky_safety_doc_ids=sticky_ids,
         cumulative_triggered_rules=rules,
     )
-    return V4TurnResult(state=new_state, record=record, retrieval=meta)
+    return V4TurnResult(state=new_state, record=record, retrieval=meta, vision=vision)

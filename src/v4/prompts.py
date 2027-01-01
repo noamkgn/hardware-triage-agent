@@ -6,18 +6,21 @@
     instructions                         constant
     A developer: sticky safety SOPs      append-only, activation order
     B developer: datasheet Component Card   byte-stable while the datasheet stays active
+    B2 developer: <datasheet_visual_index>  byte-stable while the datasheet stays active (vision only)
     C0 user:     <case_history_start/>   constant marker, ALWAYS emitted (also on turn 1)
     C user/assistant pairs, one per completed turn, append-only and immutable
     D developer: playbooks               may change every turn
     E developer: retrieved excerpts      change every turn (query dependent)
     F developer: turn state              citations, part resolutions, hazards
-    G user:      <user_report>           the current message
+    G user:      <user_report>           the current message (+ rendered page images on a Fast-Path turn)
 
-The constant C0 marker is a `user` message, so blocks A and B are always terminated by the same
+The constant C0 marker is a `user` message, so blocks A, B and B2 are always terminated by the same
 message on every turn. Each completed turn then appends a `user` + `assistant` pair that never
 changes, so the cacheable prefix grows monotonically and never depends on the volatile blocks D-G.
 
-No PDF (`input_file`) is ever attached in v4: the datasheet reaches the model as text only.
+No PDF (`input_file`) is ever attached in v4. The datasheet reaches the model as text; a few rendered
+page images (`input_image`) are added only in block G (Fast-Path) or in a tool result (Agentic Pull),
+and are never stored in the history (block C), so they cannot disturb the cached prefix.
 """
 
 import re
@@ -40,6 +43,7 @@ from src.v3.history import (
 )
 from src.v3.prompts import REFERENCE_ROLE, build_turn_state_text
 from src.v4.retriever import RetrievalResult
+from src.v4.vision import DEFAULT_VISION_DETAIL, RenderedPageImage
 
 __all__ = [
     "CASE_HISTORY_START",
@@ -76,10 +80,9 @@ or replace hypotheses when new evidence arrives, and do not repeat earlier steps
 datasheet:pca9548a). Never put a chunk_id (the chunk_id="..." values of <excerpt> tags) in source_doc_ids; \
 cite the doc_id of the datasheet the excerpt belongs to. Do not apply facts learned from a datasheet that \
 is no longer active to a different part.
-- Figures, plots, curves, schematics and timing diagrams are NOT rendered in the text you receive. If an \
-answer depends on reading a curve, plot, schematic or diagram whose values are not stated in the card or \
-the excerpts, do NOT guess or extrapolate values. Tell the user which Figure or page to read (as referenced \
-in the card or excerpts) and record what must be read there in missing_info.
+- Datasheet pages as images: the full datasheet PDF is never attached. When rendered datasheet page image(s) are provided (attached to the current user report, or returned by inspect_datasheet_pages), read curves, plots, schematics, pinouts and timing waveforms directly from the image(s). Cite the datasheet doc_id only (never a chunk_id), mention the Figure or page in prose, and state explicitly that values read from curves or graphs are approximate.
+- When an answer depends on a curve, schematic, pinout drawing or timing diagram whose content is NOT stated in the <datasheet_excerpts> or the <datasheet_card>, look at the <datasheet_visual_index> and call inspect_datasheet_pages with 1 or 2 relevant 1-indexed page numbers. Do NOT call it when the excerpts or the card already contain the required specifications or tables.
+- If no image is provided and visual inspection is unavailable or fails, do NOT guess or extrapolate values. Tell the user which Figure or page to read (as referenced in the card, the excerpts or the visual index) and record what must be read there in missing_info.
 - If the turn state lists safety rules triggered earlier in this case, keep safety-first ordering for the \
 first diagnostic steps until the user says the hazard is gone. Do not add CRITICAL severity or a \
 safety_warning without evidence in the case.
@@ -206,10 +209,14 @@ def build_v4_turn_input(
     playbook_docs: Sequence[tuple[CatalogEntry, str]],
     turn_state: str,
     user_message: str,
+    visual_index_text: str | None = None,
+    fast_path_images: Sequence[RenderedPageImage] = (),
 ) -> list[dict[str, Any]]:
     """The Responses API `input` in cache-friendly order (blocks A to G, empty ones omitted).
 
     The `<case_history_start/>` user message is emitted on every turn, including turn 1.
+    Block B2 (the visual index) is emitted only with an active datasheet and non-empty text. Fast-Path
+    images go inside block G only; they are never part of the history.
     """
     messages: list[dict[str, Any]] = []
     if safety_docs:  # A
@@ -220,6 +227,12 @@ def build_v4_turn_input(
         messages.append(
             {"role": REFERENCE_ROLE, "content": [_text(format_datasheet_card(datasheet_entry, datasheet_card))]}
         )
+    if datasheet_entry is not None and visual_index_text is not None and visual_index_text.strip():  # B2
+        index_block = (
+            f'<datasheet_visual_index doc_id="{_attr(datasheet_entry.doc_id)}">\n'
+            f"{visual_index_text.strip()}\n</datasheet_visual_index>"
+        )
+        messages.append({"role": REFERENCE_ROLE, "content": [_text(index_block)]})
     messages.append({"role": "user", "content": [_text(CASE_HISTORY_START)]})  # C0, constant
     messages.extend(history_messages)  # C
     if playbook_docs:  # D
@@ -229,5 +242,13 @@ def build_v4_turn_input(
     if excerpts is not None:  # E
         messages.append({"role": REFERENCE_ROLE, "content": [_text(format_datasheet_excerpts(excerpts))]})
     messages.append({"role": REFERENCE_ROLE, "content": [_text(turn_state)]})  # F
-    messages.append({"role": "user", "content": [_text(build_router_user_message(user_message))]})  # G
+    report_content = [_text(build_router_user_message(user_message))]  # G
+    if fast_path_images:
+        pages = ", ".join(f"{image.doc_id} page {image.page}" for image in fast_path_images)
+        report_content.append(_text(f"Rendered datasheet page image(s) attached below: {pages}."))
+        report_content.extend(
+            {"type": "input_image", "image_url": image.data_url, "detail": DEFAULT_VISION_DETAIL}
+            for image in fast_path_images
+        )
+    messages.append({"role": "user", "content": report_content})
     return messages

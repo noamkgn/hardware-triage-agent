@@ -193,9 +193,10 @@ def test_history_boundary_and_monotonic_prefix_across_four_turns():
     for call in calls:
         messages = call["input"]
         card_at = next(i for i, m in enumerate(messages) if content_text(m).startswith("<datasheet_card"))
-        boundary = messages[card_at + 1]  # Block B is followed at once by the constant user marker
-        assert boundary == {"role": "user", "content": [{"type": "input_text", "text": CASE_HISTORY_START}]}
-        marker_at.append(card_at + 1)
+        marker = {"role": "user", "content": [{"type": "input_text", "text": CASE_HISTORY_START}]}
+        boundary_at = messages.index(marker)  # Block B (and B2, the visual index) end at the constant user marker
+        assert all(content_text(m).startswith("<datasheet_visual_index") for m in messages[card_at + 1 : boundary_at])
+        marker_at.append(boundary_at)
     assert len(set(marker_at)) == 1
     assert json.dumps(calls[0]["input"][: marker_at[0] + 1]) == json.dumps(calls[3]["input"][: marker_at[0] + 1])
 
@@ -243,7 +244,7 @@ def test_instructions_supersede_pdf_notes_and_set_grounding_rules():
     text = build_v4_instructions()
     for needle in (
         "supersedes", "no PDF is attached", "<datasheet_card>", "<datasheet_excerpts>", "<reference_document>",
-        "chunk_id", "source_doc_ids", "NOT rendered", "missing_info", "<case_history_start/>",
+        "chunk_id", "source_doc_ids", "inspect_datasheet_pages", "approximate", "missing_info", "<case_history_start/>",
         "<history_user_turn", "[Turn N summary]", "safety-first ordering",
     ):
         assert needle in text, needle
