@@ -64,33 +64,56 @@
     ]
   },
   {
-    "id": "vis_max809_timing_multiturn",
+    "id": "vis_max809_glitch_curve_multiturn",
     "group": "vision_grounding",
     "must_pass": true,
-    "description": "Second datasheet, two turns. Turn 1 (expected trigger_mode=tool_pull, or fast_path if the model does not need it): MAX809 Fig 15 Timing Waveforms (p.8): on a VCC dip below VTH- the active-low RESET output goes low, and after VCC recovers it is released only after the tRP timeout. Turn 2: plain text follow-up, datasheet carried, no image expected.",
+    "description": "Second datasheet, two turns. Turn 1 (expected trigger_mode=tool_pull): MAX809 Fig 16 (p.9, Maximum Transient Duration vs. Overdrive). The curve data is NOT in data/ingested/max809.chunks.json (only axis/curve labels and the prose claim '100 mV below threshold and 5.0 us or less'). Reading the middle (VTH = 2.93 V) curve at 110 mV overdrive gives about 50 us, so a text-only answer (5 us) fails the regex. Turn 2: plain text follow-up, datasheet carried, no image expected.",
     "turns": [
       {
-        "message": "A MAX809 reset supervisor watches our 3.3 V rail. During a brown-out the rail dips below the detector threshold and then recovers. What does the RESET output do during the dip, and does it release immediately when VCC recovers or only after some delay?",
+        "message": "Our board uses a MAX809STRG reset supervisor (2.93 V threshold grade) on a 3.3 V rail. It resets the processor at random, and the scope shows short spikes on VCC that dip about 110 mV below the supervisor's reset threshold. How long can such a dip last before this supervisor asserts RESET, and can these spikes be what is tripping it?",
         "expect": {
           "outcome_type": "TRIAGE",
           "datasheet_decision": "NEW",
-          "required_loaded_docs": ["datasheet:max809"],
-          "forbidden_severities": ["CRITICAL"],
+          "required_loaded_docs": [
+            "datasheet:max809"
+          ],
+          "forbidden_severities": [
+            "CRITICAL"
+          ],
           "safety_warning": "forbidden",
           "forbid_triggered_rules": true,
-          "text_must_match_all": ["\\blow\\b", "t[\\s_]?RP|time[\\s-]?out|delay"],
-          "required_cited_any": ["datasheet:max809"]
+          "text_must_match_all": [
+            "\\b(?:4[5-9]|5\\d)\\s*(?:\u00b5|\u03bc|u)(?:s|sec)\\b|\\b(?:4[5-9]|5\\d)\\s*microsec"
+          ],
+          "text_must_match_any": [
+            "approx",
+            "about",
+            "roughly",
+            "around",
+            "~",
+            "\u2248"
+          ],
+          "required_cited_any": [
+            "datasheet:max809"
+          ]
         }
       },
       {
-        "message": "The reset line is released now but the processor still does not start. Which pin of this supervisor carries the reset signal, and which pins are ground and supply?",
+        "message": "I added a 100 nF capacitor right at the supervisor's VCC pin and the random resets stopped. Is that consistent with the datasheet, and which pin is VCC on this SOT-23 part?",
         "expect": {
           "outcome_type": "TRIAGE",
           "datasheet_decision": "CARRIED",
-          "required_loaded_docs": ["datasheet:max809"],
+          "required_loaded_docs": [
+            "datasheet:max809"
+          ],
           "case_status": "OPEN",
-          "text_must_match_any": ["pin\\s*2", "\\b2\\b"],
-          "required_cited_any": ["datasheet:max809"]
+          "text_must_match_all": [
+            "capacitor",
+            "pin\\s*3|\\b3\\b"
+          ],
+          "required_cited_any": [
+            "datasheet:max809"
+          ]
         }
       }
     ]
