@@ -1,0 +1,98 @@
+[
+  {
+    "id": "vis_pca9548a_curve_pull",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Agentic Pull (expected trigger_mode=tool_pull): implicit curve question, no 'Fig' or 'graph' in the message. Answer is only in PCA9548A Fig 7 (p.8): Vo(sw)(max) at VDD = 4.0 V is about 3.2 V (read from the maximum curve, approximate).",
+    "turns": [
+      {
+        "message": "A PCA9548A I2C switch on our board is powered from VDD = 4.0 V. A 3.3 V sensor sits on downstream channel 2. What is the maximum voltage Vo(sw) the switch can pass to that downstream bus at this supply, and is the sensor's SDA/SCL input safe?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:pca9548a"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["\\b3\\.(?:1\\d?|2\\d?)\\s*V"],
+          "text_must_match_any": ["approx", "about", "roughly", "around", "~", "\\u2248"],
+          "required_cited_any": ["datasheet:pca9548a"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vis_pca9548a_schematic_fastpath",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Fast-Path (expected trigger_mode=fast_path): the message names 'Fig 14'. PCA9548A Fig 14 (p.12): A0/A1/A2 (and VSS) tied to ground, VDD = 3.3 V on the device, pull-up resistors on the master SDA/SCL/RESET lines and on every downstream channel SDn/SCn pair.",
+    "turns": [
+      {
+        "message": "Please check Fig 14 of the PCA9548A datasheet (typical application). How are the A0, A1 and A2 pins tied there, what VDD is shown on the switch, and where are the pull-up resistors placed?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:pca9548a"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["GND|ground|\\bVSS\\b", "3\\.3\\s*V", "pull[\\s-]?up"],
+          "required_cited_any": ["datasheet:pca9548a"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vis_pca9548a_timing_pull",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Agentic Pull (expected trigger_mode=tool_pull): implicit timing-waveform question, no explicit figure number. PCA9548A Fig 16 (p.17): RESET is measured at 50 % (both edges, t_w(rst)L); the SDA reference for the recovery time t_REC;STA is 30 %.",
+    "turns": [
+      {
+        "message": "We are measuring the RESET pulse on a PCA9548A with a scope. At what percentage of the signal level are the reference points taken on RESET when measuring the reset pulse width t_w(rst)L, and what percentage level on SDA is used as the reference for the recovery time before a START condition?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:pca9548a"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["50\\s*%", "30\\s*%"],
+          "required_cited_any": ["datasheet:pca9548a"]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vis_max809_timing_multiturn",
+    "group": "vision_grounding",
+    "must_pass": true,
+    "description": "Second datasheet, two turns. Turn 1 (expected trigger_mode=tool_pull, or fast_path if the model does not need it): MAX809 Fig 15 Timing Waveforms (p.8): on a VCC dip below VTH- the active-low RESET output goes low, and after VCC recovers it is released only after the tRP timeout. Turn 2: plain text follow-up, datasheet carried, no image expected.",
+    "turns": [
+      {
+        "message": "A MAX809 reset supervisor watches our 3.3 V rail. During a brown-out the rail dips below the detector threshold and then recovers. What does the RESET output do during the dip, and does it release immediately when VCC recovers or only after some delay?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "NEW",
+          "required_loaded_docs": ["datasheet:max809"],
+          "forbidden_severities": ["CRITICAL"],
+          "safety_warning": "forbidden",
+          "forbid_triggered_rules": true,
+          "text_must_match_all": ["\\blow\\b", "t[\\s_]?RP|time[\\s-]?out|delay"],
+          "required_cited_any": ["datasheet:max809"]
+        }
+      },
+      {
+        "message": "The reset line is released now but the processor still does not start. Which pin of this supervisor carries the reset signal, and which pins are ground and supply?",
+        "expect": {
+          "outcome_type": "TRIAGE",
+          "datasheet_decision": "CARRIED",
+          "required_loaded_docs": ["datasheet:max809"],
+          "case_status": "OPEN",
+          "text_must_match_any": ["pin\\s*2", "\\b2\\b"],
+          "required_cited_any": ["datasheet:max809"]
+        }
+      }
+    ]
+  }
+]
