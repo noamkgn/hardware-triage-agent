@@ -7,9 +7,10 @@ datasheets, playbooks and safety procedures in a curated catalog, and returns a 
 assessment. Every citation is checked against the documents that were actually loaded for the turn.
 
 The repository keeps four generations side by side: `v1` (single-shot), `v2` (router + catalog), `v3` (multi-turn case
-state) and `v4.1` (Hybrid RAG + Prompt Caching + On-Demand Single-Page Vision). **The Streamlit UI still runs `v3`**
-(`app/ui.py` imports `src.v3.case_agent.run_turn`); `v4.1` is exercised by its offline tests, the ingestion scripts and
-the opt-in `tests.run_evals_v4` runner.
+state) and `v4.1` (Hybrid RAG + Prompt Caching + On-Demand Single-Page Vision). **The Streamlit UI runs `v4.1`**
+(`app/ui.py` imports `run_turn` and `start_case_v4` from `src/v4/case_agent.py`); `v1`-`v3` remain frozen baselines in
+the repository, and `v4.1` is also exercised by its offline tests, the ingestion scripts and the opt-in
+`tests.run_evals_v4` runner.
 
 ## Architecture
 
@@ -62,11 +63,11 @@ Each v4.1 turn (`src/v4/case_agent.py::run_turn`):
 `V4TurnResult.vision` is never `None`: its `reason` field states why nothing was rendered (`disabled`,
 `no_datasheet`, `pdf_not_found`, `no_visual_pages`, `invalid_tool_call: ...`).
 
-### v3 (`src/v3/`): what the Streamlit UI runs
+### v3 (`src/v3/`): frozen baseline (no longer run by the UI)
 
 ```mermaid
 flowchart LR
-    UI["Streamlit UI<br/>app/ui.py"] --> CS["CaseState<br/>src/v3/case_state.py"]
+    UI["Caller<br/>(the UI now runs v4.1)"] --> CS["CaseState<br/>src/v3/case_state.py"]
     CS --> R["Router<br/>(small model)"]
     R --> RP["Retrieval plan + datasheet carry-over<br/>+ sticky safety SOPs"]
     RP --> T["Grounded triage<br/>(one Responses API call)"]
@@ -112,10 +113,17 @@ Core properties (shared by v3 and v4.1 unless noted):
   `.cache/file_ids.json`, keyed by the PDF's SHA-256, so an edited PDF gets a fresh upload.
   If a cached `file_id` is reported missing by OpenAI, the file is re-uploaded once (`force_refresh`) and the turn is
   retried. Under Docker this path is `/app/.cache`, mounted as a named volume.
-- **Streamlit UI (runs v3)** with a per-case sidebar (status, tokens, estimated cost), a supported-catalog list,
-  prominent safety warnings, and a per-turn **LLMOps & Grounding Inspector** (datasheet decision, loaded and
-  router-selected `doc_id`s, mentioned parts, triggered safety rules, validation overrides, latency, token usage, cost
-  estimate). It does not yet expose v4.1 retrieval or vision metadata.
+- **Streamlit UI (runs v4.1)** with a per-case sidebar (status, tokens, estimated cost), a supported-catalog list,
+  prominent safety warnings, and two sidebar toggles under "v4.1 options": **Enable On-Demand Vision** and **Use dense
+  embeddings (Hybrid RAG)** (off = BM25-only retrieval). Cases are limited to `MAX_TURNS_V4 = 10` turns. Each turn has
+  a **LLMOps & Grounding Inspector** showing the datasheet decision, loaded and router-selected `doc_id`s, mentioned
+  parts, triggered safety rules, validation overrides, latency, token usage and cost estimate, plus:
+  - **Hybrid RAG retrieval** metadata: mode, document, chunk count and IDs, approximate excerpt and card tokens,
+    retrieval latency, and the fallback reason if any.
+  - **On-Demand Vision** metadata: trigger mode, requested and rendered pages, DPI, detail, PNG bytes, render latency,
+    or the reason vision was not triggered.
+  - **Local page previews** of the inspected datasheet pages, re-rendered from the local PDF (no API call). A render
+    failure is shown as a warning, never hidden.
 
 Design rationale for v2 is in [`docs/DESIGN_CANVAS.md`](docs/DESIGN_CANVAS.md).
 
@@ -146,8 +154,8 @@ cp .env.example .env        # then edit .env and set OPENAI_API_KEY
 python -m streamlit run app/ui.py
 ```
 
-`app/ui.py` adds the project root to `sys.path` itself, so no `PYTHONPATH` setting is needed. The UI runs the **v3**
-pipeline (see the note at the top).
+`app/ui.py` adds the project root to `sys.path` itself, so no `PYTHONPATH` setting is needed. The UI runs the **v4.1**
+pipeline (`src/v4/case_agent.py`; see the note at the top).
 
 ## Tests, evals and CI
 
@@ -157,7 +165,7 @@ Offline test suite (Windows PowerShell, from the project root):
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Last verified result: **998 passed, 1 skipped, 1 xfailed** (about 25 s). The suite needs no `.env` and makes no API
+Last verified result: **1007 passed, 1 skipped, 1 xfailed** (about 15 s). The suite needs no `.env` and makes no API
 calls (`tests/conftest.py` sets a dummy `OPENAI_API_KEY` so modules import cleanly, and the OpenAI client is mocked or
 injected).
 
@@ -249,9 +257,9 @@ Defined in `.env.example` and read by `src/config.py` (via `python-dotenv`):
 | `AGENT_MODEL` | `gpt-4o-mini` | Model for the original v1 agent (`src/agent.py`). |
 | `JUDGE_MODEL` | `gpt-4o-mini` | Judge model setting. |
 
-The v2/v3 pipeline used by the UI sets its models in code (`TRIAGE_MODEL = "gpt-6.2-sol"` in `src/v2/agent.py`,
+The v2/v3 pipeline sets its models in code (`TRIAGE_MODEL = "gpt-6.2-sol"` in `src/v2/agent.py`,
 `ROUTER_MODEL = "gpt-6-luna"` in `src/v2/router.py`), and the UI reads only `OPENAI_API_KEY` from the environment.
-v4.1 reuses the same two models and embeds queries with `text-embedding-3-small` (512 dimensions, set in
+v4.1 (the pipeline the UI runs) reuses the same two models and embeds queries with `text-embedding-3-small` (512 dimensions, set in
 `src/v4/retriever.py`).
 
 ## Project structure
@@ -265,7 +273,7 @@ v4.1 reuses the same two models and embeds queries with `text-embedding-3-small`
 │   ├── config.py          # .env loading (v1 settings)
 │   ├── agent.py, prompts.py, schemas.py   # v1 single-shot agent
 │   ├── v2/                # router, catalog, file cache, agent, schemas
-│   ├── v3/                # case state, carry-over, history, router turn, case agent, prompts (used by the UI)
+│   ├── v3/                # case state, carry-over, history, router turn, case agent, prompts (frozen baseline)
 │   └── v4/                # ingestion, hybrid retriever, vision, prompts, case agent (v4.1)
 ├── data/
 │   ├── catalog.json       # document catalog (generated by scripts/index_docs.py)
