@@ -1,17 +1,25 @@
-"""Pure helpers for the v3 Streamlit UI (no streamlit import, no network, no API key needed).
+"""Pure helpers for the v4.1 Streamlit UI (no streamlit import, no network, no API key needed).
 
 Everything the UI shows is computed here so it can be unit-tested offline: cost estimates,
 case-level metrics, display structures for a turn, user-facing error text, and a short
-catalog summary.
+catalog summary. The v4 retrieval and vision metadata is read by attribute name only (no
+`src.v4` import at runtime), so importing this module stays light: no pymupdf, no streamlit.
 """
 
+import base64
+import binascii
 import re
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from src.v2.agent import AgentGroundingError
 from src.v2.catalog import Catalog
 from src.v2.schemas import OutOfScopeResult, TriageResult
 from src.v3.case_state import CaseState, TurnRecord, status_for
+
+if TYPE_CHECKING:  # type hints only; never imported at runtime
+    from src.v4.case_agent import V4RetrievalMeta
+    from src.v4.vision import V4VisionMeta
 
 # --- cost estimate -------------------------------------------------------------------------------
 
@@ -32,8 +40,8 @@ PRICING_USD_PER_1M: dict[str, ModelPrice] = {
 }
 
 COST_NOTE = (
-    "Estimate only (est.): triage call tokens at an assumed price table. The Router call reports a "
-    "single total (no input/output split), so its cost is not included."
+    "Estimate only (est.): triage call tokens at an assumed price table. Router and query-embedding "
+    "calls are not included."
 )
 
 
@@ -168,6 +176,36 @@ def build_turn_view(case: CaseState, record: TurnRecord) -> TurnView:
 
 
 @dataclass(frozen=True)
+class RetrievalView:
+    """v4 Hybrid RAG retrieval metadata of one turn (copied from `V4RetrievalMeta`)."""
+
+    doc_id: str
+    mode: str  # hybrid | bm25_only | bm25_fallback
+    chunk_count: int
+    chunk_ids: list[str]
+    retrieved_approx_tokens: int
+    card_approx_tokens: int
+    retrieval_latency_ms: float
+    fallback_reason: str | None
+
+
+@dataclass(frozen=True)
+class VisionView:
+    """v4.1 vision metadata of one turn (copied from `V4VisionMeta`)."""
+
+    triggered: bool
+    trigger_mode: str  # none | fast_path | tool_pull
+    doc_id: str | None
+    requested_pages: list[int]
+    rendered_pages: list[int]
+    dpi: int
+    detail: str
+    total_png_bytes: int
+    render_latency_ms: float
+    reason: str | None
+
+
+@dataclass(frozen=True)
 class InspectorView:
     datasheet_decision: str
     loaded_doc_ids: list[str]
@@ -184,9 +222,47 @@ class InspectorView:
     router_tokens: int | None
     combined_tokens: int | None
     est_cost_usd: float | None
+    retrieval: RetrievalView | None = None  # v4 only
+    vision: VisionView | None = None  # v4.1 only
 
 
-def build_inspector_view(record: TurnRecord, pricing: dict[str, ModelPrice] | None = None) -> InspectorView:
+def build_inspector_view(
+    record: TurnRecord,
+    pricing: dict[str, ModelPrice] | None = None,
+    *,
+    retrieval: "V4RetrievalMeta | None" = None,
+    vision: "V4VisionMeta | None" = None,
+) -> InspectorView:
+    retrieval_view = (
+        RetrievalView(
+            doc_id=retrieval.doc_id,
+            mode=retrieval.mode,
+            chunk_count=retrieval.chunk_count,
+            chunk_ids=list(retrieval.chunk_ids),
+            retrieved_approx_tokens=retrieval.retrieved_approx_tokens,
+            card_approx_tokens=retrieval.card_approx_tokens,
+            retrieval_latency_ms=retrieval.retrieval_latency_ms,
+            fallback_reason=retrieval.fallback_reason,
+        )
+        if retrieval is not None
+        else None
+    )
+    vision_view = (
+        VisionView(
+            triggered=vision.triggered,
+            trigger_mode=vision.trigger_mode,
+            doc_id=vision.doc_id,
+            requested_pages=list(vision.requested_pages),
+            rendered_pages=list(vision.rendered_pages),
+            dpi=vision.dpi,
+            detail=vision.detail,
+            total_png_bytes=vision.total_png_bytes,
+            render_latency_ms=vision.render_latency_ms,
+            reason=vision.reason,
+        )
+        if vision is not None
+        else None
+    )
     return InspectorView(
         datasheet_decision=record.datasheet_decision,
         loaded_doc_ids=list(record.loaded_doc_ids),
@@ -203,7 +279,26 @@ def build_inspector_view(record: TurnRecord, pricing: dict[str, ModelPrice] | No
         router_tokens=record.router_total_tokens,
         combined_tokens=record.combined_total_tokens,
         est_cost_usd=turn_cost_usd(record, pricing),
+        retrieval=retrieval_view,
+        vision=vision_view,
     )
+
+
+# --- PNG data URLs -------------------------------------------------------------------------------
+
+_PNG_DATA_URL_PREFIX = "data:image/png;base64,"
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def decode_data_url_png(data_url: str) -> bytes | None:
+    """Raw PNG bytes of a `data:image/png;base64,...` URL, or None if it is malformed or not a PNG."""
+    if not isinstance(data_url, str) or not data_url.startswith(_PNG_DATA_URL_PREFIX):
+        return None
+    try:
+        raw = base64.b64decode(data_url[len(_PNG_DATA_URL_PREFIX):], validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return raw if raw.startswith(_PNG_SIGNATURE) else None
 
 
 # --- markdown safety -----------------------------------------------------------------------------
@@ -236,7 +331,7 @@ def format_user_error(exc: Exception) -> str:
     from src.v2.file_cache import FileCacheError
     from src.v2.router import RouterError
     from src.v3.case_agent import MessageTooLongError
-    from src.v3.case_state import CaseClosedError
+    from src.v3.case_state import CaseClosedError, CaseStateError
 
     if isinstance(exc, ValidationError):
         # Raised when the model's output (or a router/triage payload built from it) fails the schema.
@@ -251,6 +346,8 @@ def format_user_error(exc: Exception) -> str:
         return "OPENAI_API_KEY is missing. Add it to the .env file in the project root and restart the app."
     if isinstance(exc, CaseClosedError):
         return f"This case is closed ({exc.status}). Start a new case from the sidebar."
+    if isinstance(exc, CaseStateError):
+        return f"The case or document data is inconsistent: {exc} (the turn was not used)."
     if isinstance(exc, AgentGroundingError):
         return (
             "The model's answer cited a document that was not loaded for this turn, so it was rejected "

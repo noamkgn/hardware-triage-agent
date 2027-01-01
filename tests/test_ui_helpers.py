@@ -1,6 +1,9 @@
 """Offline tests for app/ui_helpers.py and a syntax check of app/ui.py (no API, no Streamlit server)."""
 
+import base64
 import py_compile
+import subprocess
+import sys
 from pathlib import Path
 
 import httpx2 as httpx
@@ -11,7 +14,7 @@ from app import ui_helpers as h
 from src.v2.agent import AgentError, AgentGroundingError
 from src.v2.router import RouterError
 from src.v2.schemas import OutOfScopeResult, TriageResult
-from src.v3.case_state import CaseClosedError
+from src.v3.case_state import CaseClosedError, CaseStateError
 from tests.test_agent_v2 import api_error
 from tests.test_case_state_v3 import record, state_with
 from tests.v3_support import catalog, make_catalog, out_of_scope_payload, triage_payload  # noqa: F401
@@ -137,6 +140,7 @@ def test_format_user_error_known_cases():
         (h.MissingApiKeyError("x"), "OPENAI_API_KEY is missing"),
         (ValueError("OPENAI_API_KEY is missing. Check your .env file."), "OPENAI_API_KEY is missing"),
         (CaseClosedError("CLOSED_MAX_TURNS"), "case is closed (CLOSED_MAX_TURNS)"),
+        (CaseStateError("manifest mismatch"), "inconsistent: manifest mismatch"),
         (api_error(429, "slow down"), "rate limit"),
         (api_error(500, "oops"), "HTTP 500"),
         (openai.APITimeoutError(request=request), "timed out"),
@@ -225,3 +229,102 @@ def test_ui_puts_the_escaped_safety_warning_inside_st_error():
     source = (PROJECT_ROOT / "app" / "ui.py").read_text(encoding="utf-8")
     assert 'st.error(f"**SAFETY WARNING**\\n\\n{escape_markdown(view.safety_warning)}")' in source
     assert 'st.error("SAFETY WARNING")' not in source
+
+
+# --- v4 / v4.1 inspector metadata ----------------------------------------------------------------------
+
+
+def retrieval_meta(**updates):
+    from src.v4.case_agent import V4RetrievalMeta
+
+    base = dict(
+        doc_id="datasheet:max485", mode="hybrid", chunk_ids=("c1", "c2"), chunk_count=2,
+        retrieved_approx_tokens=900, card_approx_tokens=300, retrieval_latency_ms=42.5,
+    )
+    return V4RetrievalMeta(**{**base, **updates})
+
+
+def test_inspector_view_without_v4_metadata_has_none_fields():
+    v = h.build_inspector_view(rec(1))
+    assert v.retrieval is None and v.vision is None
+
+
+def test_inspector_view_hybrid_retrieval():
+    v = h.build_inspector_view(rec(1), PRICES, retrieval=retrieval_meta())
+    r = v.retrieval
+    assert (r.doc_id, r.mode, r.chunk_count, r.chunk_ids) == ("datasheet:max485", "hybrid", 2, ["c1", "c2"])
+    assert (r.retrieved_approx_tokens, r.card_approx_tokens, r.retrieval_latency_ms) == (900, 300, 42.5)
+    assert r.fallback_reason is None and v.vision is None
+
+
+def test_inspector_view_bm25_fallback_keeps_the_reason():
+    meta = retrieval_meta(mode="bm25_fallback", fallback_reason="embedding request failed")
+    r = h.build_inspector_view(rec(1), retrieval=meta).retrieval
+    assert r.mode == "bm25_fallback" and r.fallback_reason == "embedding request failed"
+
+
+def test_inspector_view_vision_not_triggered_shows_the_reason():
+    from src.v4.vision import V4VisionMeta
+
+    v = h.build_inspector_view(rec(1), vision=V4VisionMeta(doc_id="datasheet:max485", reason="no_visual_pages")).vision
+    assert not v.triggered and v.trigger_mode == "none" and v.reason == "no_visual_pages"
+    assert v.rendered_pages == [] and v.requested_pages == [] and v.total_png_bytes == 0
+
+
+def test_inspector_view_vision_fast_path_and_tool_pull():
+    from src.v4.vision import V4VisionMeta
+
+    fast = V4VisionMeta(
+        triggered=True, trigger_mode="fast_path", doc_id="datasheet:max809", requested_pages=(7,),
+        rendered_pages=(7,), total_png_bytes=120_000, render_latency_ms=80.0,
+    )
+    f = h.build_inspector_view(rec(1), vision=fast).vision
+    assert f.triggered and f.trigger_mode == "fast_path" and f.rendered_pages == [7] and f.reason is None
+    assert (f.dpi, f.detail, f.total_png_bytes, f.render_latency_ms) == (150, "high", 120_000, 80.0)
+
+    pull = V4VisionMeta(
+        triggered=True, trigger_mode="tool_pull", doc_id="datasheet:max809", requested_pages=(7, 8, 9),
+        rendered_pages=(7, 8), total_png_bytes=250_000, render_latency_ms=150.0,
+    )
+    p = h.build_inspector_view(rec(1), vision=pull).vision
+    assert p.trigger_mode == "tool_pull" and p.requested_pages == [7, 8, 9] and p.rendered_pages == [7, 8]
+
+
+# --- decode_data_url_png ---------------------------------------------------------------------------------
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"fake-body"
+
+
+def test_decode_data_url_png_valid():
+    url = "data:image/png;base64," + base64.b64encode(PNG_BYTES).decode("ascii")
+    assert h.decode_data_url_png(url) == PNG_BYTES
+
+
+def test_decode_data_url_png_rejects_malformed_and_non_png():
+    jpeg = "data:image/jpeg;base64," + base64.b64encode(PNG_BYTES).decode("ascii")
+    not_png = "data:image/png;base64," + base64.b64encode(b"hello world").decode("ascii")
+    for bad in ["", "not a url", jpeg, not_png, "data:image/png;base64,@@@not-base64@@@", "data:image/png;base64,", None]:
+        assert h.decode_data_url_png(bad) is None, bad  # type: ignore[arg-type]
+
+
+# --- v4 wiring guards --------------------------------------------------------------------------------------
+
+
+def test_ui_is_wired_to_v4_not_v3_or_the_file_cache():
+    source = (PROJECT_ROOT / "app" / "ui.py").read_text(encoding="utf-8")
+    assert "from src.v4.case_agent import run_turn, start_case_v4" in source
+    assert "src.v3.case_agent" not in source and "OpenAIFileCache" not in source and "start_case()" not in source
+    assert "unsafe_allow_html=" not in source
+    assert 'st.session_state["v4_turn_meta"]' in source
+    assert "manifest=manifest" in source and "enable_vision=enable_vision" in source and "use_embeddings=use_embeddings" in source
+
+
+def test_helpers_import_stays_light():
+    code = (
+        "import sys, app.ui_helpers; "
+        "bad = [m for m in ('streamlit', 'pymupdf', 'fitz', 'src.v4.vision') if m in sys.modules]; "
+        "sys.exit(1 if bad else 0)"
+    )
+    env = {**__import__("os").environ, "OPENAI_API_KEY": "test-dummy", "PYTHONPATH": str(PROJECT_ROOT)}
+    done = subprocess.run([sys.executable, "-c", code, ], cwd=PROJECT_ROOT, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
