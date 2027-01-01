@@ -6,7 +6,63 @@ A multi-turn assistant that triages hardware bench failures. It reads a fault re
 datasheets, playbooks and safety procedures in a curated catalog, and returns a structured, schema-validated
 assessment. Every citation is checked against the documents that were actually loaded for the turn.
 
+The repository keeps four generations side by side: `v1` (single-shot), `v2` (router + catalog), `v3` (multi-turn case
+state) and `v4.1` (Hybrid RAG + Prompt Caching + On-Demand Single-Page Vision). **The Streamlit UI still runs `v3`**
+(`app/ui.py` imports `src.v3.case_agent.run_turn`); `v4.1` is exercised by its offline tests, the ingestion scripts and
+the opt-in `tests.run_evals_v4` runner.
+
 ## Architecture
+
+### v4.1 (`src/v4/`): Hybrid RAG + Prompt Caching + On-Demand Vision
+
+```mermaid
+flowchart TB
+    subgraph OFF["Offline, deterministic ingestion (no LLM calls)"]
+        PDF["data/datasheets/*.pdf"] --> ING["scripts.ingest_datasheets"]
+        ING --> CARD["Component Card<br/>*.card.md"]
+        ING --> CH["Table-preserving chunks<br/>*.chunks.json + manifest.json"]
+        CH --> EMB["scripts.embed_datasheets<br/>dense embeddings *.embeddings.json"]
+    end
+    subgraph ON["Online turn: src/v4/case_agent.py::run_turn"]
+        RT["Router + retrieval plan<br/>+ datasheet carry-over (as v3)"] --> HR["Hybrid RAG<br/>BM25 + dense fused by RRF"]
+        HR --> PFX["Cache-ordered input<br/>A + B + B2 + C0 + C, then per-turn D-G"]
+        PFX --> R1["Round 1: triage call"]
+        R1 -->|"Fast-Path: Fig N named in the report<br/>pages rendered into the report, 1 call"| VAL
+        R1 -->|"Agentic Pull: inspect_datasheet_pages<br/>1-2 pages, Round 2 answers"| VAL
+        R1 -->|"text only, 1 call"| VAL["Grounding check + Pydantic validation"]
+    end
+    CARD --> PFX
+    CH --> HR
+    EMB --> HR
+    VAL --> CS["New CaseState<br/>(no page images in history)"]
+```
+
+Each v4.1 turn (`src/v4/case_agent.py::run_turn`):
+
+1. **Route and carry over:** same router, retrieval plan and datasheet carry-over as v3, run against an in-memory catalog
+   overlay built from `data/ingested/manifest.json`.
+2. **Hybrid RAG** (`src/v4/retriever.py`): Okapi BM25 over a hardware-aware tokenizer and dense cosine similarity over
+   the precomputed embeddings (`text-embedding-3-small`, 512 dimensions), fused with Reciprocal Rank Fusion
+   (`rrf_k = 15`, `top_k = 10`, at most 2400 tokens of excerpts). If dense retrieval is not possible the result falls
+   back to BM25 and records the reason (`mode = "bm25_fallback"`); it never hides the fallback.
+3. **Cache-ordered prefix** (`src/v4/prompts.py`): the model input is ordered from most to least stable. The prefix
+   `A` (sticky safety SOPs), `B` (datasheet Component Card), `B2` (visual index), `C0` (constant
+   `<case_history_start/>` marker) and `C` (append-only history pairs) comes first. The variable blocks come after it:
+   `D` playbooks, `E` retrieved excerpts, `F` turn state and `G` the current `<user_report>`. `prompt_cache_key` is
+   the case id.
+4. **On-Demand Single-Page Vision** (`src/v4/vision.py`): no PDF is ever attached. When the active datasheet has figure
+   pages, a compact visual index and the `inspect_datasheet_pages` tool are sent on every such turn, so the cached
+   prefix never flips. **Fast-Path:** the report names "Fig N", so those pages are rendered into the report and the
+   call runs with `tool_choice="none"`. **Agentic Pull:** the model may call the tool once with 1 or 2 page numbers; the
+   pages are returned in a `function_call_output` and a second call answers. Rendering is capped at
+   `MAX_VISION_PAGES_PER_TURN = 2` (150 DPI, `detail="high"`), and images are never stored in `CaseState` history,
+   so they cannot disturb the cached prefix on later turns. Text-only turns still cost one API call.
+5. **Validation:** unchanged from v3 (grounding check, then Pydantic).
+
+`V4TurnResult.vision` is never `None`: its `reason` field states why nothing was rendered (`disabled`,
+`no_datasheet`, `pdf_not_found`, `no_visual_pages`, `invalid_tool_call: ...`).
+
+### v3 (`src/v3/`): what the Streamlit UI runs
 
 ```mermaid
 flowchart LR
@@ -20,7 +76,7 @@ flowchart LR
     I --> UI
 ```
 
-Each turn (`src/v3/case_agent.py::run_turn`):
+Each v3 turn (`src/v3/case_agent.py::run_turn`):
 
 1. **Router** (`src/v2/router.py`): a small model reads the untrusted report plus a compact catalog summary and returns
    only `selected_doc_ids` and `mentioned_parts`. It never triages.
@@ -32,9 +88,10 @@ Each turn (`src/v3/case_agent.py::run_turn`):
 5. **Validation**: a grounding check rejects citations to documents that were not loaded, and Pydantic
    (`src/v2/schemas.py`) enforces the output contract.
 
-Core properties:
+Core properties (shared by v3 and v4.1 unless noted):
 
-- **Multi-turn case state.** `CaseState` is a frozen, JSON-serializable Pydantic model, limited to `MAX_TURNS = 5`.
+- **Multi-turn case state.** `CaseState` is a frozen, JSON-serializable Pydantic model, limited to `MAX_TURNS = 5`
+  (v4.1 uses `MAX_TURNS_V4 = 10`).
   `run_turn` never mutates it: a new state is returned only after every step succeeded, so a failed turn consumes
   nothing.
 - **Grounding against a catalog.** `data/catalog.json` lists 5 datasheets (PDF), 5 playbooks (Markdown) and 2 safety
@@ -55,9 +112,10 @@ Core properties:
   `.cache/file_ids.json`, keyed by the PDF's SHA-256, so an edited PDF gets a fresh upload.
   If a cached `file_id` is reported missing by OpenAI, the file is re-uploaded once (`force_refresh`) and the turn is
   retried. Under Docker this path is `/app/.cache`, mounted as a named volume.
-- **Streamlit UI** with a per-case sidebar (status, tokens, estimated cost), a supported-catalog list, prominent
-  safety warnings, and a per-turn **LLMOps & Grounding Inspector** (datasheet decision, loaded and router-selected
-  `doc_id`s, mentioned parts, triggered safety rules, validation overrides, latency, token usage, cost estimate).
+- **Streamlit UI (runs v3)** with a per-case sidebar (status, tokens, estimated cost), a supported-catalog list,
+  prominent safety warnings, and a per-turn **LLMOps & Grounding Inspector** (datasheet decision, loaded and
+  router-selected `doc_id`s, mentioned parts, triggered safety rules, validation overrides, latency, token usage, cost
+  estimate). It does not yet expose v4.1 retrieval or vision metadata.
 
 Design rationale for v2 is in [`docs/DESIGN_CANVAS.md`](docs/DESIGN_CANVAS.md).
 
@@ -88,16 +146,28 @@ cp .env.example .env        # then edit .env and set OPENAI_API_KEY
 python -m streamlit run app/ui.py
 ```
 
-`app/ui.py` adds the project root to `sys.path` itself, so no `PYTHONPATH` setting is needed.
+`app/ui.py` adds the project root to `sys.path` itself, so no `PYTHONPATH` setting is needed. The UI runs the **v3**
+pipeline (see the note at the top).
 
 ## Tests, evals and CI
 
-```bash
-python -m pytest
+Offline test suite (Windows PowerShell, from the project root):
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
 ```
 
-The suite has **784 offline tests**. They need no `.env` and make no API calls (`tests/conftest.py` sets a dummy
-`OPENAI_API_KEY` so modules import cleanly, and the OpenAI client is mocked or injected).
+Last verified result: **998 passed, 1 skipped, 1 xfailed** (about 25 s). The suite needs no `.env` and makes no API
+calls (`tests/conftest.py` sets a dummy `OPENAI_API_KEY` so modules import cleanly, and the OpenAI client is mocked or
+injected).
+
+Offline ingestion and embedding scripts for v4.1 (the generated files are committed under `data/ingested/`):
+
+```powershell
+.venv\Scripts\python.exe -m scripts.ingest_datasheets                 # offline: PDF -> Markdown, chunks, Component Cards, manifest
+.venv\Scripts\python.exe -m scripts.embed_datasheets --dry-run        # offline: lists what would be embedded, 0 API calls
+.venv\Scripts\python.exe -m scripts.embed_datasheets                  # LIVE: OpenAI embeddings calls (add --force to re-embed)
+```
 
 The live evaluation runners are **opt-in**. Their names do not start with `test_`, so `pytest` never collects them,
 and they need a real `OPENAI_API_KEY` and spend API credits:
@@ -107,13 +177,60 @@ and they need a real `OPENAI_API_KEY` and spend API credits:
 | `python -m tests.run_evals` | v1 single-shot agent | `data/eval_cases.json` |
 | `python -m tests.run_evals_v2` | v2 agent | `data/eval_cases_v2.json` |
 | `python -m tests.run_evals_v3` | v3 multi-turn agent | `data/eval_cases_v3.json` |
+| `python -m tests.run_evals_v4` | v4.1 Hybrid RAG + vision | `data/eval_cases_benchmark.json` (default) |
 
-`run_evals_v2` and `run_evals_v3` accept `--dry-run` to validate the dataset and list cases without any API call.
-Reports are written to `runs/`, which is git-ignored.
+`run_evals_v2`, `run_evals_v3` and `run_evals_v4` accept `--dry-run` to validate the dataset and list cases without any
+API call. Reports are written to `runs/`, which is git-ignored. `run_evals_v4` also supports:
+
+```powershell
+.venv\Scripts\python.exe -m tests.run_evals_v4 --dry-run
+.venv\Scripts\python.exe -m tests.run_evals_v4 --dataset data/eval_cases_v4_vision.json   # 4-case vision suite
+.venv\Scripts\python.exe -m tests.run_evals_v4 --id bm_pca9548a_4turns --bm25-only        # ablation: no query embeddings
+.venv\Scripts\python.exe -m tests.run_evals_v4 --no-vision                                # ablation: text-only v4
+```
+
+Other flags: `--id` (repeatable), `--min-rate`, `--runs-dir`, `--output`, `--reasoning-effort`,
+`--router-reasoning-effort`.
 
 Latest live v3 run (2026-12-19, `runs/eval_v3_20261219_180909.json`): 7 of 7 cases and 16 of 16 turns passed (100%),
 using the default models. This is a small, focused multi-turn regression suite (datasheet carry-over, sticky safety,
-scope handling, prompt injection), not a broad benchmark. The reports are local files and are not committed.
+scope handling, prompt injection), not a broad benchmark. That report is a local file and is not committed.
+
+### Benchmark comparison (v3 vs v4 vs v4.1)
+
+Computed from the four committed reports in `benchmarks/`. The first three ran the same 5-case, 12-turn dataset
+(`data/eval_cases_benchmark.json`) with the same models (`gpt-6.2-sol` triage, `gpt-6-luna` router) and the same cost
+assumption (`triage_uncached_at_cache_write_30m`). The last ran the separate 4-case vision dataset
+(`data/eval_cases_v4_vision.json`), so it is **not** comparable to v3 on cost or tokens.
+
+| Metric | v3 baseline | v4 Hybrid RAG | v4.1 (+ cache order + vision) | v4.1 vision suite |
+| --- | --- | --- | --- | --- |
+| Report file | `baseline_v3.json` | `v4_hybrid_rag.json` | `v4_1_benchmark.json` | `v4_1_vision.json` |
+| Pass rate (cases) | 4/5 (80%) | 5/5 (100%) | 5/5 (100%) | 4/4 (100%) |
+| Turns | 12 (11 passed) | 12 (12 passed) | 12 (12 passed) | 5 (5 passed) |
+| Estimated cost (USD) | $1.5275 | $0.2459 | $0.2539 | $0.2128 |
+| Cost savings vs v3 | none (baseline) | 83.9% | 83.4% | n/a (different dataset) |
+| Triage input tokens | 587,186 | 74,489 | 82,417 | 76,213 |
+| Cached tokens (% of triage input) | 8,242 (1.4%) | 6,144 (8.2%) | 12,507 (15.2%) | 2,294 (3.0%) |
+| Combined tokens (triage + router) | 623,306 | 110,488 | 118,864 | 91,069 |
+| Latency p50 / mean per turn (ms) | 14,798 / 14,001 | 8,945 / 9,372 | 9,690 / 9,865 | 10,349 / 9,780 |
+| Vision triggers (turns) | n/a | n/a | 0/12 | 4/5 (1 fast-path, 3 tool-pull, 4 pages rendered) |
+
+Notes:
+
+- `p50` is `statistics.median` over every turn's `total_latency_ms` (router + retrieval + triage, end to end). It is
+  recomputed here and differs slightly from the `p50_turn_latency_ms` field stored in the JSON files, which is not used.
+  `mean` is the mean of the same values.
+- "Pass rate" counts cases. "Cached tokens %" is `cached_tokens / input_tokens` of the triage calls only. Combined
+  tokens are the report's `total_tokens`, which includes the router.
+- Cost is an estimate from the runner's pricing assumption, not a billed amount. Each number is one run, with no
+  repetitions or confidence intervals. The v3 failure is one case (`bm_pca9548a_4turns`, 1 failed turn).
+- The cached share is modest in every run (1.4% to 15.2%), so the savings vs v3 come mostly from sending retrieved
+  excerpts instead of the full PDF (587k vs 74k-82k triage input tokens), not from the prompt cache. v4.1 cost about
+  3% more than v4 on this dataset (triage input tokens were also 11% higher), and did not trigger vision on the
+  standard benchmark.
+- The vision suite passed 4 of 4 cases. Vision was triggered in 4 of 5 turns, rendering pages 8, 12, 17 and 9 of the
+  datasheets involved.
 
 **CI** (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main`, and on manual dispatch, with two
 parallel jobs and read-only permissions:
@@ -134,6 +251,8 @@ Defined in `.env.example` and read by `src/config.py` (via `python-dotenv`):
 
 The v2/v3 pipeline used by the UI sets its models in code (`TRIAGE_MODEL = "gpt-6.2-sol"` in `src/v2/agent.py`,
 `ROUTER_MODEL = "gpt-6-luna"` in `src/v2/router.py`), and the UI reads only `OPENAI_API_KEY` from the environment.
+v4.1 reuses the same two models and embeds queries with `text-embedding-3-small` (512 dimensions, set in
+`src/v4/retriever.py`).
 
 ## Project structure
 
@@ -146,14 +265,17 @@ The v2/v3 pipeline used by the UI sets its models in code (`TRIAGE_MODEL = "gpt-
 │   ├── config.py          # .env loading (v1 settings)
 │   ├── agent.py, prompts.py, schemas.py   # v1 single-shot agent
 │   ├── v2/                # router, catalog, file cache, agent, schemas
-│   └── v3/                # case state, carry-over, history, router turn, case agent, prompts
+│   ├── v3/                # case state, carry-over, history, router turn, case agent, prompts (used by the UI)
+│   └── v4/                # ingestion, hybrid retriever, vision, prompts, case agent (v4.1)
 ├── data/
 │   ├── catalog.json       # document catalog (generated by scripts/index_docs.py)
 │   ├── datasheets/        # PDFs
+│   ├── ingested/          # v4 manifest, Markdown, chunks, Component Cards, embeddings
 │   ├── playbooks/         # Markdown
 │   ├── safety/            # Markdown safety SOPs
-│   └── eval_cases*.json   # evaluation datasets (v1, v2, v3)
-├── scripts/index_docs.py  # rebuilds data/catalog.json
+│   └── eval_cases*.json   # evaluation datasets (v1-v3, v4 benchmark, v4 vision)
+├── benchmarks/            # committed eval reports behind the comparison table
+├── scripts/               # index_docs.py, ingest_datasheets.py, embed_datasheets.py
 ├── tests/                 # offline pytest suite + opt-in run_evals*.py runners
 ├── docs/DESIGN_CANVAS.md
 ├── runs/                  # live eval reports (git-ignored)
